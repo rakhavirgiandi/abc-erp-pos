@@ -119,87 +119,12 @@ class BranchController extends Controller
 
     public static function syncToLocal(Request $request)
     {
-        if (!NetworkHelper::isConnected()) {
-            $params = $request->all();
-            $res = Branches::getPaginatedResult($params, $request);
-
-            return response()->json([
-                'status' => 'offline',
-                'message' => 'Tidak ada koneksi, menggunakan data lokal',
-                'data' => $res
-            ]);
+        $result = Branches::sync();
+    
+        if ($result['status'] === 'offline') {
+            $result['data'] = Branches::getPaginatedResult($request->all(), $request);
         }
-
-        $page = 1;
-        $perPage = 500;
-
-        $model = new Branches();
-        $fillable = array_flip($model->getFillable());
-
-        do {
-            $url = config('services.admin_credentials.server_url') . "/api/v1/branches?page={$page}&per_page={$perPage}&is_simple=true&order[id]=asc";
-            $result = NetworkHelper::curlWithToken($url);
-
-            $rows = $result['data'] ?? [];
-
-            if (empty($rows)) break;
-
-            DB::connection('pgsql_companies')->beginTransaction();
-
-            try {
-                $ids = collect($rows)->pluck('id')->filter()->toArray();
-                $exist_branch = Branches::withTrashed()->whereIn('id', $ids)->get()->keyBy('id');
-
-                $insert_branch = [];
-                foreach ($rows as $row) {
-                    if (!isset($row['id'])) continue;
-                    $branch = $exist_branch[$row['id']] ?? null;
-                    $id = $row['id'];
-
-                    $row = array_intersect_key($row, $fillable);
-                    
-                    if ($branch) {
-                        unset($row['id']);
-                        $branch->update($row); // UPDATE
-
-                        if (!empty($row['deleted_at'])) {
-                            if (!$branch->trashed()) {
-                                $branch->delete();
-                            }
-                        } else {
-                            if ($branch->trashed()) {
-                                $branch->restore();
-                            }
-                        }
-                    } else {
-                        $row['id'] = $id;
-                        $insert_branch[] = $row; // INSERT
-                    }
-                }
-
-                if (!empty($insert_branch)) {
-                    Branches::insert($insert_branch);
-                }
-
-                DB::connection('pgsql_companies')->commit();
-                DB::connection('pgsql_companies')->statement("SELECT SETVAL('branches_id_seq', COALESCE((SELECT MAX(id) + 1 FROM branches), 1))");
-
-            } catch (\Exception $e) {
-                DB::connection('pgsql_companies')->rollBack();
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Gagal sync branch',
-                    'error' => $e->getMessage()
-                ], 500);
-            }
-
-            $page++;
-
-        } while ($page <= ($result['nav']['totalPage'] ?? 1));
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Sync branch berhasil',
-        ]);
+    
+        return response()->json($result, $result['status'] === 'error' ? 500 : 200);
     }
 }

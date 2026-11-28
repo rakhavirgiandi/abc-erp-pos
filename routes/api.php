@@ -3,6 +3,7 @@ use App\Http\Controllers\API\ActivityLogController;
 use App\Http\Controllers\API\AdminController;
 use App\Http\Controllers\API\AssociationController;
 use App\Http\Controllers\API\Auth\AuthController;
+use App\Http\Controllers\API\Companies\v1\ReportController;
 use App\Http\Controllers\API\CompanyCredentialController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailQueueController;
@@ -66,6 +67,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\API\Companies\v1\ProductCatalogController;
 use App\Http\Controllers\API\DeviceTokenController;
+use App\Http\Controllers\API\Companies\v1\ProjectController;
 // ---- Route Use Generator ----
 
 Route::get('/activity_logs', [ActivityLogController::class, 'index'])->name('activity-logs');
@@ -232,6 +234,7 @@ Route::middleware('activity-log')->group(function () {
     Route::group(['prefix' => 'v1', 'middleware' => ['auth:api', 'api.companies']], function() {
         Route::get('migrations', [MiscellaneousController::class, 'migration'])->name('get.migration');
         Route::get('user_settings', [MiscellaneousController::class, 'userSetting'])->name('get.user_settings');
+        Route::post('export_database', [DashboardController::class, 'exportDatabase'])->name('export_database');
 
         Route::controller(DashboardController::class)->prefix('dashboard')->group(function() {
             Route::get('sales_metric', 'salesMetric')->name('dashboard.user_metric');
@@ -365,6 +368,15 @@ Route::middleware('activity-log')->group(function () {
             Route::delete('units/{id}', 'delete')->name('v1.delete.units');
             Route::post('units_datatables', 'datatables')->name('v1.datatable.units');
             Route::patch('units/{id}/approve', 'approve')->name('v1.approve.units');
+        });
+        Route::controller(ProjectController::class)->group(function() {
+            Route::get('projects/{id?}', 'get')->name('get.projects');
+            Route::post('projects', 'post')->name('post.projects');
+            Route::patch('projects/{id}', 'patch')->name('patch.projects');
+            Route::put('projects/{id}', 'put')->name('put.projects');
+            Route::delete('projects/{id}', 'delete')->name('delete.projects');
+            Route::post('projects_datatables', 'datatables')->name('datatable.projects');
+            Route::patch('projects/{id}/approve', 'approve')->name('approve.projects');
         });
         Route::controller(BaseUnitConversionController::class)->group(function() {
             Route::get('base_unit_conversions/{id?}', 'get')->name('v1.get.base_unit_conversions');
@@ -585,6 +597,10 @@ Route::middleware('activity-log')->group(function () {
             Route::post('print-receipts/{number}', 'printReceipt')->name('pos.print_receipt');
             Route::post('verif_supervisor', 'verifSupervisor')->name('pos.verif_supervisor');
         });
+
+        Route::prefix('reports')->group(function() {
+            Route::post('/product_sales', [ReportController::class, 'productSales'])->name('v1.report.product_sales');
+        });
     
         Route::prefix('sync')->group(function (){
             Route::post('/', [ProductController::class, 'syncAll'])->name('sync.all');
@@ -632,6 +648,7 @@ Route::middleware('activity-log')->group(function () {
             Route::delete('local_user_settings/{id}', 'delete')->name('delete.user_settings');
             Route::post('local_user_settings_datatables', 'datatables')->name('datatable.user_settings');
             Route::patch('local_user_settings/{id}/approve', 'approve')->name('approve.user_settings');
+            Route::post('local_user_settings/insert', 'insert')->name('insert.user_settings');
         });
         
         Route::controller(ProductCatalogController::class)->group(function() {
@@ -648,8 +665,7 @@ Route::middleware('activity-log')->group(function () {
             // $halo = 'asd';
             return response()->json(['persib_bandung_juara']);
         });
-    
-    // ---- Route Controller Generator ----
+        // ---- Route Controller Generator ----
     });
 });
 

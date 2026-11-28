@@ -5,7 +5,13 @@ namespace App\Http\Controllers\Web;
 use App\Helpers\NetworkHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Companies;
+use App\Models\Companies\v1\Branches;
+use App\Models\Companies\v1\Permissions;
 use App\Models\Companies\v1\Products;
+use App\Models\Companies\v1\Roles;
+use App\Models\Companies\v1\Users;
+use App\Models\Companies\v1\Warehouses;
+use App\Models\DeviceTokens;
 use App\Models\Subscriptions;
 use DB;
 use Illuminate\Http\Request;
@@ -62,8 +68,34 @@ class ChooseCompanyController extends Controller
 
         $request->session()->put('_company_id', $params['company_id']);
 
+        $email = $request->session()->get('_email');
+
+        $user = Users::where('email', $email)->get();
+
+        if ($user) {
+            $device_token = DeviceTokens::where('user_id', $request->session()->get('_id'))->where('expires_at', '>', now())->orderBy('created_at', 'desc')->first();
+            if (!$device_token) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Sesi telah berakhir, Silahkan login ulang'
+                ]);
+            }
+            config(['device_token.token' => $device_token->token]);
+
+            Users::sync($params['company_id']);
+            Roles::sync();
+            Permissions::sync();
+            Branches::sync();
+            Warehouses::sync();
+        }
+
         return response()->json([
             'status' => 'success'
         ]);
+    }
+
+    public function chooseBranch()
+    {
+        return view('choose_branch.index', ['title' => 'Choose Branch']);
     }
 }

@@ -35,6 +35,8 @@ class Companies
     {
         $params = $request->all();
 
+        Cache::store('file')->forever('auth_context', []);
+ 
         if (isset($params['company_id']) && $params['company_id'] && isset($params['is_from_mobile']) && $params['is_from_mobile'] == 'true') {
             $company_credential = CompanyCredentials::where('company_id', $params['company_id'])->first();
             config(['database.connections.pgsql_companies' => [
@@ -165,25 +167,25 @@ class Companies
 
                 if ($row['key'] == 'access_token') {
                     config(['general_settings.sync_token' => $row['value']]);
-                } else if ($row['type'] == 'App\Models\Branches') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Branches') {
                     config(['general_settings.branch_name' => 'N/A']);
                     $branch = Branches::select('id', 'name')->where('id', $row['value'])->first();
                     if ($branch) {
                         config(['general_settings.branch_name' => $branch['name']]);
                     }
-                } else if ($row['type'] == 'App\Models\Warehouses') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Warehouses') {
                     config(['general_settings.warehouse_name' => 'N/A']);
                     $warehouse = Warehouses::select('id', 'name')->where('id', $row['value'])->first();
                     if ($warehouse) {
                         config(['general_settings.warehouse_name' => $warehouse['name']]);
                     }
-                } else if ($row['type'] == 'App\Models\Projects') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Projects') {
                     config(['general_settings.project_name' => 'N/A']);
                     $project = Projects::select('id', 'name')->where('id', $row['value'])->first();
                     if ($project) {
                         config(['general_settings.project_name' => $project['name']]);
                     }
-                } else if ($row['type'] == 'App\Models\Currencies') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Currencies') {
                     config(['general_settings.currency_name' => 'N/A']);
                     $currency = Currencies::select('id', 'name')->where('id', $row['value'])->first();
                     if ($currency) {
@@ -205,7 +207,7 @@ class Companies
             }
 
             config(['company_id' => $request->session()->get('_company_id')]);
-
+            
             if ($user) {
                 foreach ($user->toArray() as $userKey => $userVal) {
                     config(['user_companies.' . $userKey => $userVal]);
@@ -215,6 +217,18 @@ class Companies
                         if ($branch) {
                             config(['user_companies.branch_name' => $branch->name ?? 'N/A']);
                         }
+                    }
+
+                    if ($userKey == 'branch_ids' && $userVal && is_string($userVal)) {
+                        config(['user_companies.branch_ids' => json_decode($userVal, true)]);
+                    }
+
+                    if ($userKey == 'project_ids' && $userVal && is_string($userVal)) {
+                        config(['user_companies.project_ids' => json_decode($userVal, true)]);
+                    }
+
+                    if ($userKey == 'warehouse_ids' && $userVal && is_string($userVal)) {
+                        config(['user_companies.warehouse_ids' => json_decode($userVal, true)]);
                     }
                 }
                 config(['user_companies.details' => $user]);
@@ -241,6 +255,14 @@ class Companies
                 'pos.print-receipts',
                 'pos.settings',
                 'admin.dashboard',
+                'admin.database',
+                'database.export',
+                'admin.settings',
+                'admin.product',
+                'admin.transaction',
+                'admin.reports',
+                'admin.reports.product-sales',
+                'web.choose_branch'
             ];
 
             $route_name = $request->route()->getName();
@@ -286,6 +308,11 @@ class Companies
             Config::set('request.user.email', $user['email']);
 
             $res = $next($request);
+
+            if ($res instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse
+                || $res instanceof \Symfony\Component\HttpFoundation\StreamedResponse) {
+                return $res;
+            }
 
             Config::set('response.response_at', DateHelper::getCurrentDate('Y-m-d H:i:s', 'Asia/Jakarta'));
             Config::set('response.http_status', $res->getStatusCode());

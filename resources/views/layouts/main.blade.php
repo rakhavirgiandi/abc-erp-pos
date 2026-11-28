@@ -36,6 +36,8 @@
 
 <script type="text/javascript">
     let BASE_URL = '{{ url('/') }}';
+    let COMPANY_ID = '{{Session::get('_company_id')}}';
+    let TOKEN = '{{ Session::get('_access_token') ? "Bearer ". Session::get('_access_token') : ''  }}';
     window.i18n = @json(__('language'));
 </script>
 
@@ -101,6 +103,11 @@
     <script src="{{ asset('assets/libs/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ asset('assets/libs/sweetalert2/sweetalert2.min.js')}}"></script>
     <script>
+
+        window.jumpTo = function(val) {
+            window.location.href = BASE_URL+'/'+val;
+        };
+
         const CaseConverter = {
 
             _splitWords: function (str) {

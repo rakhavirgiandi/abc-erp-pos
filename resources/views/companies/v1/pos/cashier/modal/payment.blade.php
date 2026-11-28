@@ -46,8 +46,12 @@
                                     <div class="p-4 pt-0">
                                         <hr>
                                         <div class="d-flex justify-content-between align-items-center">
-                                            <span class="text-warning fw-bold text-uppercase"><i class="fas fa-coins"></i> Poin yang Didapat</span>
+                                            <span class="text-warning fw-bold text-uppercase"> Poin yang Didapat</span>
                                             <span class="fw-bold" id="bonus-point-label">0</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="text-danger fw-bold text-uppercase"> Poin yang Digunakan</span>
+                                            <span class="fw-bold" id="used-point-label">0</span>
                                         </div>
                                     </div>
                                 </div>

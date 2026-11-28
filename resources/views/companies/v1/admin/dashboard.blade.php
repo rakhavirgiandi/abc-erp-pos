@@ -9,7 +9,7 @@
 @section('content')
 <div class="mb-3 d-flex justify-content-between">
     <div>
-        <h4 class="mb-1">Hello, Admin</h4>
+        <h4 class="mb-1">Hello, {{ config('user_companies.name') }}</h4>
         <p class="mb-0 text-muted">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>
     </div>
     <div class="d-flex">
@@ -372,7 +372,7 @@
                     res?.data?.forEach((item, idx) => {
                         html += `<div class="rich-list-item px-0 py-2">
                             <div class="rich-list-content">
-                                <a href="#!" class="rich-list-title text-body fs-14 fw-semibold">${item.number}</a>
+                                <a href="#!" class="rich-list-title text-body fs-14 fw-semibold">${item.ref_number}</a>
                                 <span class="rich-list-subtitle" style="font-size: 12px">Pembeli: ${item.customer_name}</span>
                                 <span class="rich-list-subtitle" style="font-size: 12px">Kasir: ${item.cashier_name}</span>
                             </div>

@@ -65,6 +65,7 @@ class RewardPoints extends Model
 		'created_at',
 		'updated_at',
 		'deleted_at',
+        'is_multiple_apply'
     ];
 
     /**
@@ -82,7 +83,7 @@ class RewardPoints extends Model
      * @var array
      */
     protected $casts = [
-        'code' => 'string', 'name' => 'string', 'total_point' => 'int', 'benefit_type' => 'string', 'product_id' => 'int', 'qty' => 'int', 'discount_percentage' => 'int', 'discount_amount' => 'int', 'discount_type' => 'string', 'maximum_discount_amount' => 'int', 'is_active' => 'int', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime'
+        'code' => 'string', 'name' => 'string', 'total_point' => 'int', 'benefit_type' => 'string', 'product_id' => 'int', 'qty' => 'int', 'discount_percentage' => 'int', 'discount_amount' => 'int', 'discount_type' => 'string', 'maximum_discount_amount' => 'int', 'is_active' => 'int', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime', 'is_multiple_apply' => 'int'
     ];
 
     /**
@@ -131,6 +132,7 @@ class RewardPoints extends Model
 				'discount_type' => ['column' => $model->table.'.discount_type', 'alias' => 'discount_type', 'type' => 'string'],
 				'maximum_discount_amount' => ['column' => $model->table.'.maximum_discount_amount', 'alias' => 'maximum_discount_amount', 'type' => 'int'],
 				'is_active' => ['column' => $model->table.'.is_active', 'alias' => 'is_active', 'type' => 'int'],
+				'is_multiple_apply' => ['column' => $model->table.'.is_multiple_apply', 'alias' => 'is_multiple_apply', 'type' => 'int'],
 				'created_at' => ['column' => $model->table.'.created_at', 'alias' => 'created_at', 'type' => 'date'],
 				'updated_at' => ['column' => $model->table.'.updated_at', 'alias' => 'updated_at', 'type' => 'date'],
 				'deleted_at' => ['column' => $model->table.'.deleted_at', 'alias' => 'deleted_at', 'type' => 'date'],
@@ -250,32 +252,6 @@ class RewardPoints extends Model
                         'variant_options.value as option_value',
                         'product_variants.sequence as sequence'
                       );
-                }]);
-
-                $q->with(['multi_prices' => function ($multi_price_query) {
-                    $multi_price_query->leftJoin('contact_groups', 'contact_groups.id', '=', 'product_multi_prices.contact_group_id')
-                    ->leftJoin('branches', 'branches.id', '=', 'product_multi_prices.branch_id')
-                    ->leftJoin('units', 'units.id', '=', 'product_multi_prices.unit_id')
-                    ->leftJoin('product_skus', 'product_skus.id', '=', 'product_multi_prices.product_sku_id')
-                    ->select(
-                      'product_multi_prices.*',
-                      'branches.name as branch_name',
-                      'branches.code as branch_code',
-                      'contact_groups.name as contact_group_name',
-                      'units.name as unit_name',
-                      'product_skus.alias as product_sku_name',
-                      'product_skus.sku_code as product_sku_code',
-                    );
-                }]);
-
-                $q->with(['unit_conversions' => function ($unit_convertions_query) {
-                    $unit_convertions_query->leftJoin('units as form_unit', 'form_unit.id', '=', 'product_unit_conversions.from_unit_id')
-                    ->leftJoin('units as to_unit', 'to_unit.id', '=', 'product_unit_conversions.to_unit_id')
-                    ->select(
-                      'product_unit_conversions.*',
-                      'form_unit.name as from_unit_name',
-                      'to_unit.name as to_unit_name',
-                    );
                 }]);
                 $q->with('media');
             }]);

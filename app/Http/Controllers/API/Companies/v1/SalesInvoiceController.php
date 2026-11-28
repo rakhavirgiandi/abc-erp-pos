@@ -101,10 +101,14 @@ class SalesInvoiceController extends Controller
             foreach ($res['data'] as $row) {
                 $nestedData = $row;
                 $nestedData['action'] = '';
-                $nestedData['action'] .= '<div class="actions">';
-                $nestedData['action'] .= '<a href="#" class="btn btn-icon btn-warning" id="edit-data" data-id="'.$row['id'].'"><i class="fa fa-pencil"></i></a>';
-                $nestedData['action'] .= '&nbsp;';
-                $nestedData['action'] .= '<a href="#" class="btn btn-icon btn-danger" id="delete-data" data-id="'.$row['id'].'"><i class="fa fa-trash-o"></i></a>';
+                $nestedData['action'] .= '<div class="dropdown">';
+                $nestedData['action'] .= '    <button type="button" class="btn btn-transparent btn-sm btn-icon" data-bs-toggle="dropdown" aria-expanded="false"><span class="mdi mdi-dots-horizontal text-muted fs-5"></span></button>';
+                $nestedData['action'] .= '    <div class="dropdown-menu dropdown-menu-animated">';
+                $nestedData['action'] .= '        <a class="dropdown-item cursor-pointer" id="detail-data" data-id="'.$row['id'].'">Detail</a>';
+                if ($row['is_need_sync'] == 1) {
+                    $nestedData['action'] .= '        <a class="dropdown-item cursor-pointer" id="sync-data" data-id="'.$row['id'].'">Sinkron</a>';
+                }
+                $nestedData['action'] .= '    </div>';
                 $nestedData['action'] .= '</div>';
 
                 $data[] = $nestedData;
@@ -257,10 +261,21 @@ class SalesInvoiceController extends Controller
 
     public function pendingStatusTotal(Request $request)
     {   
+        $branch_id = $request->query('branch_id');
+        $warehouse_id = $request->query('warehouse_id');
+
         $q = SalesInvoices::where('is_need_sync', 1)->where('status', '!=', 'draft');
         
-        if (config('user_companies.is_supervisor') && !config('user_companies.details')->hasRole('SuperAdmin')) {
+        if (!config('user_companies.is_supervisor') && !config('user_companies.details')->hasRole('SuperAdmin')) {
             $q->where('created_by', config('user_companies.id'));
+        }
+        
+        if ($branch_id) {
+            $q->where('branch_id', $branch_id);
+        }
+
+        if ($warehouse_id) {
+            $q->where('warehouse_id', $warehouse_id);
         }
 
         return response()->json([

@@ -24,12 +24,20 @@ class ConfigController extends Controller
     public function post(Request $request)
     {
         $params = $request->all();
-
+    
         $flattened = Arr::dot($params);
         
         foreach ($flattened as $key => $value) {
             if (in_array($key, self::REQUIRED_KEY) && (!$value || $value === '')) {
                 continue;
+            }
+
+            if (in_array($value, ['true', 'false'], true)) {
+                $value = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            } elseif (is_numeric($value)) {
+                $value = str_contains((string) $value, '.')
+                    ? (float) $value
+                    : (int) $value;
             }
 
             localSettings()->set($key, $value);

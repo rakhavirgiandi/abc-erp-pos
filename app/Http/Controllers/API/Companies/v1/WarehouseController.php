@@ -119,87 +119,12 @@ class WarehouseController extends Controller
 
     public static function syncToLocal(Request $request)
     {
-        if (!NetworkHelper::isConnected()) {
-            $params = $request->all();
-            $res = Warehouses::getPaginatedResult($params, $request);
+        $result = Warehouses::sync();
 
-            return response()->json([
-                'status' => 'offline',
-                'message' => 'Tidak ada koneksi, menggunakan data lokal',
-                'data' => $res
-            ]);
+        if ($result['status'] === 'offline') {
+            $result['data'] = Warehouses::getPaginatedResult($request->all(), $request);
         }
 
-        $page = 1;
-        $perPage = 500;
-
-        $model = new Warehouses();
-        $fillable = array_flip($model->getFillable());
-
-        do {
-            $url = config('services.admin_credentials.server_url') . "/api/v1/warehouses?page={$page}&per_page={$perPage}&is_simple=true&order[id]=asc";
-            $result = NetworkHelper::curlWithToken($url);
-
-            $rows = $result['data'] ?? [];
-
-            if (empty($rows)) break;
-
-            DB::connection('pgsql_companies')->beginTransaction();
-
-            try {
-                $ids = collect($rows)->pluck('id')->filter()->toArray();
-                $exist_warehouse = Warehouses::withTrashed()->whereIn('id', $ids)->get()->keyBy('id');
-
-                $insert_warehouse = [];
-                foreach ($rows as $row) {
-                    if (!isset($row['id'])) continue;
-                    $warehouse = $exist_warehouse[$row['id']] ?? null;
-                    $id = $row['id'];
-                    
-                    $row = array_intersect_key($row, $fillable);
-                    
-                    if ($warehouse) {
-                        unset($row['id']);
-                        $warehouse->update($row); // UPDATE
-
-                        if (!empty($row['deleted_at'])) {
-                            if (!$warehouse->trashed()) {
-                                $warehouse->delete();
-                            }
-                        } else {
-                            if ($warehouse->trashed()) {
-                                $warehouse->restore();
-                            }
-                        }
-                    } else {
-                        $row['id'] = $id;
-                        $insert_warehouse[] = $row; // INSERT
-                    }
-                }
-
-                if (!empty($insert_warehouse)) {
-                    Warehouses::insert($insert_warehouse);
-                }
-
-                DB::connection('pgsql_companies')->commit();
-                DB::connection('pgsql_companies')->statement("SELECT SETVAL('warehouses_id_seq', COALESCE((SELECT MAX(id) + 1 FROM warehouses), 1))");
-
-            } catch (\Exception $e) {
-                DB::connection('pgsql_companies')->rollBack();
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Gagal sync warehouse',
-                    'error' => $e->getMessage()
-                ], 500);
-            }
-
-            $page++;
-
-        } while ($page <= ($result['nav']['totalPage'] ?? 1));
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Sync warehouse berhasil',
-        ]);
+        return response()->json($result, $result['status'] === 'error' ? 500 : 200);
     }
 }

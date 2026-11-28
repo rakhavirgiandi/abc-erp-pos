@@ -37,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.guest' => \App\Http\Middleware\GuestAuth::class,
             'native.only' => \App\Http\Middleware\EnsureNativeContext::class,
             'activity-log' => \App\Http\Middleware\LogActivity::class,
+            'companies.selected_branch' => \App\Http\Middleware\EnsureBranchAndWarehouseIsSelected::class,
         ]);
 
         $middleware->validateCsrfTokens([

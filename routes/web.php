@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\ChooseCompanyController;
+use App\Http\Controllers\Web\Companies\v1\ReportController;
 use App\Http\Controllers\Web\StartupController;
 use App\Http\Controllers\Web\SubscriptionController;
 use App\Http\Controllers\Web\TransactionController;
@@ -35,21 +36,35 @@ Route::group(['middleware' => ['auth.primary']], function () {
     Route::middleware(['setup.config'])->group(function () {
         Route::post('/open-database', [ChooseCompanyController::class, 'openDatabase']);
     });
-
+    
     Route::group([
         'middleware' => ['companies']
-    ], function () {
-        Route::prefix('admin')->group(function () {
-            Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('admin.dashboard');
-        });
-
-        Route::prefix('pos')->group(function () {
-            Route::get('/cashier', [PointOfSalesController::class, 'cashier'])->name('pos');
-            Route::get('/print-receipts/{number}', [PointOfSalesController::class, 'printReceipt'])->name('pos.print-receipts');
-            Route::get('/settings', [PointOfSalesController::class, 'settings'])->name('pos.settings');
-
-            Route::post('/authorize', [PointOfSalesController::class, 'authorize'])->name('pos.authorize');
-            Route::post('/logout', [PointOfSalesController::class, 'logout'])->name('pos.logout');
+        ], function () {
+        Route::get('/choose-branch', [ChooseCompanyController::class, 'chooseBranch'])->name('web.choose_branch');
+        Route::group([
+            'middleware' => ['companies.selected_branch']
+        ], function () {
+            Route::post('/database_export', [PointOfSalesController::class, 'exportDatabase'])->name('database.export');
+            Route::prefix('admin')->group(function () {
+                Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('admin.dashboard');
+                Route::get('/database', [AdminController::class, 'database'])->name('admin.database');
+                Route::get('/products', [AdminController::class, 'product'])->name('admin.product');
+                Route::get('/transactions', [AdminController::class, 'transaction'])->name('admin.transaction');
+                Route::get('/settings/{slug}', [AdminController::class, 'settings'])->name('admin.settings');
+                Route::prefix('reports')->group(function () {
+                    Route::get('/', [ReportController::class, 'index'])->name('admin.reports');
+                    Route::get('/product-sales', [ReportController::class, 'productSales'])->name('admin.reports.product-sales');
+                });
+            });
+    
+            Route::prefix('pos')->group(function () {
+                Route::get('/cashier', [PointOfSalesController::class, 'cashier'])->name('pos');
+                Route::get('/print-receipts/{number}', [PointOfSalesController::class, 'printReceipt'])->name('pos.print-receipts');
+                Route::get('/settings', [PointOfSalesController::class, 'settings'])->name('pos.settings');
+    
+                Route::post('/authorize', [PointOfSalesController::class, 'authorize'])->name('pos.authorize');
+                Route::post('/logout', [PointOfSalesController::class, 'logout'])->name('pos.logout');
+            });
         });
     });
 });

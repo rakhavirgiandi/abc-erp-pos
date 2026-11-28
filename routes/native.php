@@ -12,6 +12,7 @@ Route::post('window/restore', fn (Request $request) => Window::unmaximize($reque
 Route::post('window/close', fn (Request $request) => Window::close($request->input('window_id', 'main')));
 Route::post('window/refresh', function (Request $request) {
     Artisan::call('config:clear');
+    Artisan::call('route:clear');
 
     return response()->json(['message' => 'Config refreshed']);
 });

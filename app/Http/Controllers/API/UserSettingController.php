@@ -5,6 +5,8 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Companies\v1\UserSettings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use DB;
 
 class UserSettingController extends Controller
 {
@@ -113,5 +115,54 @@ class UserSettingController extends Controller
         ];
 
         return json_encode($json_data);
+    }
+
+    
+    public function insert(Request $request)
+    {
+        $settings = collect(UserSettings::settingLists())->keyBy('key');
+        $params   = $request->only($settings->keys()->all());
+
+        $errors = [];
+        foreach ($params as $key => $value) {
+            if (!empty($settings[$key]['is_required']) && !$value) {
+                $errors[$key] = $settings[$key]['name'] . ' Harus diisi';
+            }
+        }
+
+        if ($errors) {
+            return response()->json(['success' => false, 'errors' => $errors], 422);
+        }
+
+        $existing = UserSettings::whereIn('key', array_keys($params))->where('user_id', '=', config('user_companies.id'))->pluck('id', 'key');
+
+        $now      = now();
+        $to_insert = [];
+        $toUpdate = [];
+
+        foreach ($params as $key => $value) {
+            if (isset($existing[$key])) {
+                $toUpdate[$existing[$key]] = $value;
+            } else {
+                $to_insert[] = Arr::except($settings[$key], ['is_required']) + [
+                    'value' => $value,
+                    'user_id' => config('user_companies.id'),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        DB::transaction(function () use ($to_insert, $toUpdate) {
+            if ($to_insert) {
+                UserSettings::insert($to_insert);
+            }
+
+            foreach ($toUpdate as $id => $value) {
+                UserSettings::whereKey($id)->update(['value' => $value]);
+            }
+        });
+
+        return response()->json(['success' => true]);
     }
 }

@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
@@ -352,7 +353,7 @@ class Users extends Model
         $id = Str::orderedUuid()->toString();
         $params['id'] = $id;
         $unencrypt_password = $params['password'];
-        $params['password'] = bcrypt($params['password']);
+        $params['password'] = Hash::make($params['password']);
 
         $params['is_hold'] = true;
 
@@ -593,7 +594,7 @@ class Users extends Model
                                         'name' => $data['name'],
                                         'phone' => $data['phone'],
                                         'type' => $data['type'],
-                                        'password' => bcrypt($params['password']),
+                                        'password' => Hash::make($params['password']),
                                         'email_verified_at' => $data['email_verified_at'],
                                         'remember_token' => $data['remember_token'],
                                         'deleted_at' => $data['deleted_at'],
@@ -611,7 +612,7 @@ class Users extends Model
                                         'email' => $data['email'],
                                         'phone' => $data['phone'],
                                         'type' => $data['type'],
-                                        'password' => bcrypt($params['password']),
+                                        'password' => Hash::make($params['password']),
                                         'email_verified_at' => $data['email_verified_at'],
                                         'remember_token' => $data['remember_token'],
                                         'deleted_at' => $data['deleted_at'],

@@ -171,6 +171,11 @@ class SalesInvoiceDetails extends Model
         return $this->hasOne(Units::class, 'id', 'unit_id');
     }
 
+    public function reward_point()
+    {
+        return $this->hasOne(RewardPoints::class, 'id', 'reward_point_id');
+    }
+
     public static function mapSchema($params = [], $user = [])
     {
         $model = new self;

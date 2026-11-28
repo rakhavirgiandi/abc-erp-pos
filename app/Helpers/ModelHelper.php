@@ -2,16 +2,11 @@
 
 namespace App\Helpers;
 
-use App\Models\Companies\v1\ModelHasRoles as V1ModelHasRoles;
-use App\Models\Companies\v1\Permissions as V1Permissions;
-use App\Models\Companies\v1\RoleHasPermissions as V1RoleHasPermissions;
-use App\Models\Companies\v1\Roles as V1Roles;
-use App\Models\Companies\v1\Users as V1Users;
-use App\Models\ModelHasRoles;
-use App\Models\Permissions;
-use App\Models\RoleHasPermissions;
-use App\Models\Roles;
-use App\Models\Users;
+use App\Models\Companies\v1\ModelHasRoles;
+use App\Models\Companies\v1\Permissions;
+use App\Models\Companies\v1\RoleHasPermissions;
+use App\Models\Companies\v1\Roles;
+use App\Models\Companies\v1\Users;
 use DB;
 use Str;
 
@@ -160,111 +155,39 @@ class ModelHelper
         }
 	}
 
-	public static function dynamicFilterOr($params, $request, $model, $class)
-	{
-		$n = 0;
-		$comparison_total = -1;
+public static function dynamicFilterOr($params, $request, $model, $class)
+{
+    $fields = $class::mapSchema()['field'];
 
-	    foreach($params as $orKey => $orVal) {
-	        if (isset($class::mapSchema()['field'][$orKey])) {
-	        	$explode_if_got_separator = explode('||', $orVal);
-	        	foreach ($explode_if_got_separator as $val) {
-	        		$comparison_total += 1;
-	        	}
-	        }
-	    }
+    $model->where(function ($q) use ($params, $fields) {
+        foreach ($params as $key => $raw) {
+            if (!isset($fields[$key])) continue;
 
-	    foreach($params as $orKey => $orVal) {
-	        if (isset($class::mapSchema()['field'][$orKey])) {
-	        	$explode_if_got_separator = explode('||', $orVal);
-	        	foreach ($explode_if_got_separator as $val) {
-	        		if ($val == 'null') {
-		                if ($n < 1) {
-		                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' IS NULL');
-		                } else if ($n > 0 && $n < $comparison_total) {
-		                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' IS NULL');
-		                } else {
-		                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' IS NULL)');
-		                }
-	        		} else if ($val == 'not_null') {
-		                if ($n < 1) {
-		                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' IS NOT NULL');
-		                } else if ($n > 0 && $n < $comparison_total) {
-		                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' IS NOT NULL');
-		                } else {
-		                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' IS NOT NULL)');
-		                }
-	        		} else {
-						if (strpos($val, '[$not]') !== false) {
-							$val = str_replace('[$not]', '', $val);
+            $col  = $fields[$key]['column'];
+            $type = $fields[$key]['type'] ?? null;
+            $like = $fields[$key]['like'] ?? '%_%';
 
-			                if ($n < 1) {
-			                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' != \'' .pg_escape_string($val).'\'');
-			                } else if ($n > 0 && $n < $comparison_total) {
-			                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' != \''.pg_escape_string($val).'\'');
-			                } else {
-			                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' != \'' .pg_escape_string($val).'\' )');
-			                }
-						} else if ($class::mapSchema()['field'][$orKey]['type'] === 'int') {
-			                if ($n < 1) {
-			                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' = \'' .pg_escape_string($val).'\'');
-			                } else if ($n > 0 && $n < $comparison_total) {
-			                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' = \''.pg_escape_string($val).'\'');
-			                } else {
-			                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' = \'' .pg_escape_string($val).'\' )');
-			                }
-			            } else if (isset($class::mapSchema()['field'][$orKey]['like'])) {
-                        	if ($class::mapSchema()['field'][$orKey]['like'] == '%_') {
-				                if ($n < 1) {
-				                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'\'');
-				                } else if ($n > 0 && $n < $comparison_total) {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'\'');
-				                } else {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'\')');
-				                }
-                        	} else if ($class::mapSchema()['field'][$orKey]['like'] == '_%') {
-				                if ($n < 1) {
-				                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' ilike \''.pg_escape_string($val).'%\'');
-				                } else if ($n > 0 && $n < $comparison_total) {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \''.pg_escape_string($val).'%\'');
-				                } else {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \''.pg_escape_string($val).'%\')');
-				                }
-                        	} else if ($class::mapSchema()['field'][$orKey]['like'] == '%_%') {
-                        		$model->where($class::mapSchema()['field'][$orKey]['column'], 'ilike', '%'.pg_escape_string($val).'%');
-				                if ($n < 1) {
-				                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\'');
-				                } else if ($n > 0 && $n < $comparison_total) {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\'');
-				                } else {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\')');
-				                }
-                        	} else {
-                        		$model->where($class::mapSchema()['field'][$orKey]['column'], 'ilike', '%'.pg_escape_string($val).'%');
-				                if ($n < 1) {
-				                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\'');
-				                } else if ($n > 0 && $n < $comparison_total) {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\'');
-				                } else {
-				                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\')');
-				                }
-                        	}
-                        } else {
-			                if ($n < 1) {
-			                    $model->whereRaw('( '.$class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\'');
-			                } else if ($n > 0 && $n < $comparison_total) {
-			                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\'');
-			                } else {
-			                    $model->orWhereRaw($class::mapSchema()['field'][$orKey]['column'] . ' ilike \'%'.pg_escape_string($val).'%\')');
-			                }
-			            }
-	        		}
-		            $n++;
-	        	}
-	        }
-	    }
-	}
-	
+            foreach (explode('||', $raw) as $val) {
+                if ($val == 'null') {
+                    $q->orWhereRaw("$col IS NULL");
+                } elseif ($val == 'not_null') {
+                    $q->orWhereRaw("$col IS NOT NULL");
+                } elseif (strpos($val, '[$not]') !== false) {
+                    $q->orWhereRaw("$col != ?", [str_replace('[$not]', '', $val)]);
+                } elseif ($type === 'int') {
+                    $q->orWhereRaw("$col = ?", [$val]);
+                } else {
+                    $pattern = match ($like) {
+                        '%_'    => "%$val",
+                        '_%'    => "$val%",
+                        default => "%$val%",
+                    };
+                    $q->orWhereRaw("$col ilike ?", [$pattern]);
+                }
+            }
+        }
+    });
+}
 	public static function generateAllResults($schema, $params, $request, $model, $append = [])
 	{
 		if (isset($params['order']) && is_array($params['order'])) {
@@ -283,7 +206,7 @@ class ModelHelper
 
 		foreach ($data as $idx => $row) {
 			foreach ($row->toArray() as $key => $val) {
-				if (isset($schema['field'][$key]) && $schema['field'][$key]['type'] == 'array' && $data[$idx][$key]) {
+				if (isset($schema['field'][$key]['type']) && $schema['field'][$key]['type'] == 'array' && $data[$idx][$key]) {
 					$data[$idx][$key] = json_decode($data[$idx][$key], TRUE);
 				}
 			}
@@ -504,11 +427,11 @@ class ModelHelper
     {
 		$superadmin_role_id = 1;
 		
-		V1RoleHasPermissions::where('role_id', $superadmin_role_id)->delete();
+		RoleHasPermissions::where('role_id', $superadmin_role_id)->delete();
 
 		$filtered_data = [];
 
-		$data = V1Permissions::get();
+		$data = Permissions::get();
 
 		foreach ($data as $row) {
 			$filtered_data[] = [
@@ -517,17 +440,17 @@ class ModelHelper
 			];
 		}
 
-		V1RoleHasPermissions::insert($filtered_data);
+		RoleHasPermissions::insert($filtered_data);
 
 		// $users = Users::select('id', 'role_id')->where('role_id', $superadmin_role_id)->get();
-		$users = V1Users::select('id', 'name', 'email', 'role_id')->get();
-		$roles = V1Roles::select('id', 'name')->get()->pluck('name', 'id')->toArray();
+		$users = Users::select('id', 'name', 'email', 'role_id')->get();
+		$roles = Roles::select('id', 'name')->get()->pluck('name', 'id')->toArray();
 
-		V1ModelHasRoles::where('model_type', 'App\Models\Companies\v1\Users')->delete();
+		ModelHasRoles::where('model_type', 'App\Models\Companies\v1\Users')->delete();
 
 		foreach ($users as $user) {
 			if (isset($roles[$user['role_id']])) {
-				V1ModelHasRoles::create([
+				ModelHasRoles::create([
 					'role_id' => $user['role_id'],
 					'model_type' => 'App\Models\Companies\v1\Users',
 					'model_id' => $user['id']

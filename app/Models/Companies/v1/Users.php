@@ -2,6 +2,8 @@
 
 namespace App\Models\Companies\v1;
 
+use App\Helpers\NetworkHelper;
+use App\Models\UserCompanies;
 use DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Laravel\Passport\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use App\Models\Users as CentralUser;
 
 /**
  * @property string name
@@ -100,7 +103,7 @@ class Users extends Authenticatable
      * @var array
      */
     protected $casts = [
-        'name' => 'string', 'email' => 'string', 'email_verified_at' => 'datetime', 'password' => 'string', 'fcm_token' => 'string', 'username' => 'string', 'is_suspend' => 'int', 'role_id' => 'int', 'department_id' => 'int', 'branch_id' => 'int', 'employee_id' => 'int', 'branch_ids' => 'string', 'project_ids' => 'string', 'warehouse_ids' => 'string', 'contact_id' => 'int', 'warehouse_id' => 'int', 'remember_token' => 'string', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime', 'is_supervisor' => 'int'
+        'name' => 'string', 'email' => 'string', 'email_verified_at' => 'datetime', 'password' => 'string', 'fcm_token' => 'string', 'username' => 'string', 'is_suspend' => 'int', 'role_id' => 'int', 'department_id' => 'int', 'branch_id' => 'int', 'employee_id' => 'int', 'branch_ids' => 'array', 'project_ids' => 'array', 'warehouse_ids' => 'array', 'contact_id' => 'int', 'warehouse_id' => 'int', 'remember_token' => 'string', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime', 'is_supervisor' => 'int'
     ];
 
     /**
@@ -326,9 +329,9 @@ class Users extends Authenticatable
                 $email = $params['email'];
             }
 
-            if (!$old) {
-                $old = self::where($key, $id)->first();
-            }
+            // if (!$old) {
+            //     $old = self::where($key, $id)->first();
+            // }
 
             $update = self::where($key, $id)->update($params);
 
@@ -435,7 +438,7 @@ class Users extends Authenticatable
         $request->session()->put('_is_suspend', $params['is_suspend']);
         $request->session()->put('_role_id', $params['role_id']);
         $request->session()->put('_department_id', $params['department_id']);
-        $request->session()->put('_branch_id', $params['branch_id']);
+        // $request->session()->put('_branch_id', $params['branch_id']);
         $request->session()->put('_employee_id', $params['employee_id']);
         $request->session()->put('_access_token', $params['access_token']);
         $request->session()->put('_is_access_to_pos', false);
@@ -449,5 +452,132 @@ class Users extends Authenticatable
         return response()->json([
             'status' => 'success'
         ]);
+    }
+
+    public static function sync($company_id = null)
+    {
+        if (!NetworkHelper::isConnected()) {
+            return [
+                'status'  => 'offline',
+                'message' => 'Tidak ada koneksi, menggunakan data lokal',
+            ];
+        }
+
+        $page = 1;
+        $perPage = 500;
+
+        $model = new Users();
+        $fillable = array_flip($model->getFillable());
+        $conn = DB::connection('pgsql_companies');
+
+        do {
+            $url = config('services.admin_credentials.server_url')
+                . "/api/v1/users?page={$page}&per_page={$perPage}&is_simple=true&with_trashed=1&order[id]=asc";
+            $result = NetworkHelper::curlWithToken($url);
+
+            $rows = $result['data'] ?? [];
+            if (empty($rows)) break;
+
+            $conn->beginTransaction();
+
+            try {
+                $emails = collect($rows)->pluck('email')->filter()->unique()->toArray();
+
+                $existing_users = Users::withTrashed()->whereIn('email', $emails)->get()->keyBy('email');
+                $centralUsers = CentralUser::whereIn('email', $emails)->get()->keyBy('email');
+
+                $insert = [];
+
+                foreach ($rows as $row) {
+                    if (!isset($row['email'])) continue;
+
+                    $email = $row['email'];
+                    $user = $existing_users[$email] ?? null;
+                    $id = $row['id'];
+
+                    $row = array_intersect_key($row, $fillable);
+
+                    foreach (['branch_ids', 'project_ids', 'warehouse_ids'] as $field) {
+                        if (!isset($row[$field])) {
+                            $row[$field] = '[]';
+                        } elseif (is_array($row[$field])) {
+                            $row[$field] = json_encode($row[$field]);
+                        }
+                    }
+
+                    if (isset($row['password']) && !str_starts_with($row['password'], '$2y$')) {
+                        $row['password'] = bcrypt($row['password']);
+                    }
+
+                    if ($user) {
+                        unset($row['id']);
+
+                        if (empty($row['password'])) {
+                            unset($row['password']);
+                        }
+                    
+                        if ($row['branch_ids'] && is_string($row['branch_ids'])) {
+                            $row['branch_ids'] = json_decode($row['branch_ids'], true);
+                        }
+
+                        if ($row['warehouse_ids'] && is_string($row['warehouse_ids'])) {
+                            $row['warehouse_ids'] = json_decode($row['warehouse_ids'], true);
+                        }
+
+                        $user->update($row);
+
+                        if (!empty($row['deleted_at'])) {
+                            if (!$user->trashed()) $user->delete();
+                        } elseif ($user->trashed()) {
+                            $user->restore();
+                        }
+                    } else {
+                        $row['id'] = $id;
+                        $row['username'] = $email;
+                        $insert[] = $row;
+                    }
+                }
+
+                if (!empty($insert)) {
+                    foreach ($insert as $row) {
+                        $email = $row['email'];
+                        $customer = $centralUsers[$email] ?? CentralUser::create([
+                            'id'       => Str::orderedUuid()->toString(),
+                            'name'     => $row['name'],
+                            'email'    => $email,
+                            'phone'    => $row['phone'] ?? null,
+                            'password' => $row['password'],
+                        ]);
+
+                        UserCompanies::firstOrCreate([
+                            'user_id'    => $customer->id,
+                            'company_id' => config('company_id') ?? $company_id,
+                        ], [
+                            'id'   => Str::orderedUuid()->toString(),
+                            'type' => 'member',
+                        ]);
+                    }
+
+                    Users::insert($insert);
+                }
+
+                $conn->statement("SELECT SETVAL('users_id_seq', COALESCE((SELECT MAX(id) + 1 FROM users), 1))");
+                $conn->commit();
+            } catch (\Exception $e) {
+                $conn->rollBack();
+                return [
+                    'status'  => 'error',
+                    'message' => 'Gagal sync user',
+                    'error'   => $e->getMessage(),
+                ];
+            }
+
+            $page++;
+        } while ($page <= ($result['nav']['totalPage'] ?? 1));
+
+        return [
+            'status'  => 'success',
+            'message' => 'Sync user berhasil',
+        ];
     }
 }

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Helpers\NetworkHelper;
 use App\Models\Companies\v1\SalesInvoices;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Broadcasting\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -15,19 +16,26 @@ use Throwable;
 use Illuminate\Support\Str;
 use App\Services\PostgresWindowsService;
 
-class SyncInvoice implements ShouldQueue
+class SyncInvoice implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable;
+
+    public int $uniqueFor = 120; 
+
+    public function uniqueId(): string
+    {
+        return (string) $this->id;
+    }
 
     public $tries = 0;
 
     public $maxExceptions = 3;
 
-    public $backoff = [10, 60, 300];
+    public $backoff = [5, 15, 30];
 
     public function retryUntil(): \DateTimeInterface
     {
-        return now()->addMinutes(30);
+        return now()->addMinutes(2);
     }
 
     public function __construct(public $id, public $company_db, public $access_token)

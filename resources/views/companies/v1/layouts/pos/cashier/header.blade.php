@@ -33,9 +33,16 @@
                 <button type="button" class="btn btn-navbar-action btn-lg btn-icon" id="lockscreen-toggle">
                     <i class="mdi mdi-lock"></i>
                 </button>
-                <a href="{{ url('/logout') }}" class="btn btn-navbar-action btn-lg btn-icon" id="logout-toggle">
-                    <i class="mdi mdi-logout"></i>
-                </a>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-navbar-action btn-lg btn-icon" id="logout-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="mdi mdi-door-open"></i>
+                    </button>
+                    <ul class="dropdown-menu">
+                      <li><a class="dropdown-item text-body" href="{{ url('/choose-branch') }}">Pilih Cabang dan Gudang</a></li>
+                      <li><a class="dropdown-item text-body" href="{{ url('/choose-company') }}">Pilih Perusahaan</a></li>
+                      <li><a class="dropdown-item text-body" href="{{ url('/logout') }}">Keluar</a></li>
+                    </ul>
+                </div>
                 @php
                 @endphp
                 @if (config('app.is_onpremise'))

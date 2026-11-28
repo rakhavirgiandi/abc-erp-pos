@@ -365,4 +365,29 @@ class UserSettings extends Model
             'data' => null
         ]);
     }
+
+    public static function settingLists () {
+        return [
+            [   
+                'key' => 'branch_id_selected',
+                'name' => 'Cabang Dipilih',
+                'type' =>  'App\Models\Companies\v1\Branches',
+                'description' =>  null,
+                'is_protected' =>  0,
+                'is_hidden' => 0,
+                'order' => 1,
+                'is_required' => true
+            ],
+            [   
+                'key' => 'warehouse_id_selected',
+                'name' => 'Gudang Dipilih',
+                'type' =>  'App\Models\Companies\v1\Warehouses',
+                'description' =>  null,
+                'is_protected' =>  0,
+                'is_hidden' => 0,
+                'order' => 2,
+                'is_required' => true
+            ]
+        ];
+    }
 }

@@ -129,6 +129,7 @@ class DashboardController extends Controller
             select([
                 'sales_invoices.id as id',
                 'sales_invoices.number as number',
+                'sales_invoices.ref_number as ref_number',
                 'sales_invoices.updated_at as updated_at',
                 'sales_invoices.total as total',
                 'cashier.name as cashier_name',

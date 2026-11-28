@@ -168,7 +168,10 @@ class SalesInvoices extends Model
 		'created_at',
 		'updated_at',
 		'deleted_at',
-        'uuid'
+        'uuid',
+        'reward_point_id',
+        'point_applied',
+        'point_discount_value'
     ];
 
     /**
@@ -186,7 +189,7 @@ class SalesInvoices extends Model
      * @var array
      */
     protected $casts = [
-        'number' => 'string', 'date' => 'string', 'description' => 'string', 'is_from_sales_delivery' => 'int', 'sales_order_id' => 'int', 'sales_order_name' => 'string', 'customer_id' => 'int', 'salesman_id' => 'int', 'top_discount_days' => 'int', 'top_due_days' => 'int', 'top_early_discount' => 'int', 'top_late_charge' => 'int', 'delivery_cost' => 'int', 'delivery_coa' => 'string', 'other_cost' => 'int', 'other_coa' => 'string', 'discount_type' => 'string', 'discount_amount' => 'int', 'discount_coa' => 'string', 'status' => 'string', 'down_payment_amount' => 'int', 'down_payment_coa' => 'string', 'coa_cash' => 'string', 'payment_type' => 'string', 'total' => 'float', 'tax_id' => 'int', 'tax_amount' => 'int', 'tax_percentage' => 'int', 'tax_name' => 'string', 'tax_coa' => 'string', 'branch_id' => 'int', 'branch_name' => 'string', 'project_id' => 'int', 'project_name' => 'string', 'currency_id' => 'int', 'currency_name' => 'string', 'exchange_rate' => 'int', 'warehouse_id' => 'int', 'warehouse_name' => 'string', 'subtotal' => 'float', 'total_coa' => 'string', 'is_standard' => 'int', 'sales_quotation_id' => 'int', 'sales_quotation_number' => 'string', 'discount_percentage' => 'int', 'other_income' => 'int', 'other_income_coa' => 'string', 'sales_return_status' => 'string', 'created_by' => 'int', 'total_payment' => 'float', 'total_change' => 'float', 'is_from_pos' => 'int', 'ref_number' => 'string', 'bank_account_id' => 'int', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime', 'is_need_sync' => 'int'
+        'number' => 'string', 'date' => 'string', 'description' => 'string', 'is_from_sales_delivery' => 'int', 'sales_order_id' => 'int', 'sales_order_name' => 'string', 'customer_id' => 'int', 'salesman_id' => 'int', 'top_discount_days' => 'int', 'top_due_days' => 'int', 'top_early_discount' => 'int', 'top_late_charge' => 'int', 'delivery_cost' => 'int', 'delivery_coa' => 'string', 'other_cost' => 'int', 'other_coa' => 'string', 'discount_type' => 'string', 'discount_amount' => 'int', 'discount_coa' => 'string', 'status' => 'string', 'down_payment_amount' => 'int', 'down_payment_coa' => 'string', 'coa_cash' => 'string', 'payment_type' => 'string', 'total' => 'float', 'tax_id' => 'int', 'tax_amount' => 'int', 'tax_percentage' => 'int', 'tax_name' => 'string', 'tax_coa' => 'string', 'branch_id' => 'int', 'branch_name' => 'string', 'project_id' => 'int', 'project_name' => 'string', 'currency_id' => 'int', 'currency_name' => 'string', 'exchange_rate' => 'int', 'warehouse_id' => 'int', 'warehouse_name' => 'string', 'subtotal' => 'float', 'total_coa' => 'string', 'is_standard' => 'int', 'sales_quotation_id' => 'int', 'sales_quotation_number' => 'string', 'discount_percentage' => 'int', 'other_income' => 'int', 'other_income_coa' => 'string', 'sales_return_status' => 'string', 'created_by' => 'int', 'total_payment' => 'float', 'total_change' => 'float', 'is_from_pos' => 'int', 'ref_number' => 'string', 'bank_account_id' => 'int', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime', 'is_need_sync' => 'int', 'reward_point_id' => 'int', 'point_applied' => 'float', 'point_discount_value' => 'float'
     ];
 
     /**
@@ -233,6 +236,10 @@ class SalesInvoices extends Model
 
     public function product () {
         return $this->hasOne(Products, 'product_id', 'id');
+    }
+
+    public function reward_point() {
+        return $this->hasOne(RewardPoints::class, 'id', 'reward_point_id');
     }
 
     public static function mapSchema($params = [], $user = [])
@@ -316,6 +323,9 @@ class SalesInvoices extends Model
                 'is_from_pos' => ['column' => $model->table.'.is_from_pos', 'alias' => 'is_from_pos', 'type' => 'int'],
                 'bank_account_id' => ['column' => $model->table.'.bank_account_id', 'alias' => 'bank_account_id', 'type' => 'int'],
                 'uuid' => ['column' => $model->table.'.uuid', 'alias' => 'uuid', 'type' => 'string'],
+                'reward_point_id' => ['column' => $model->table.'.reward_point_id', 'alias' => 'reward_point_id', 'type' => 'int'],
+                'point_applied' => ['column' => $model->table.'.point_applied', 'alias' => 'point_applied', 'type' => 'int'],
+                'point_discount_value' => ['column' => $model->table.'.point_discount_value', 'alias' => 'point_discount_value', 'type' => 'int'],
             ],
             'join' => [
                 ['table' => 'contacts as contact_customer', 'type' => 'left', 'on' => ['contact_customer.id', '=', $model->table . '.customer_id']],
@@ -350,6 +360,14 @@ class SalesInvoices extends Model
         ModelHelper::join($schema['join'], null, $qry);
         
         //FILTER
+        if (!empty($filter)) {
+            if (!empty($filter['branch_id'])) {
+                $qry->where('sales_invoices.branch_id', $filter['branch_id']);
+            }
+            if (!empty($filter['warehouse_id'])) {
+                $qry->where('sales_invoices.warehouse_id', $filter['warehouse_id']);
+            }
+        }
 
         $totalFiltered = $qry->count();
 
@@ -433,6 +451,7 @@ class SalesInvoices extends Model
         $append = [];
         $with_delivery = false;
         $with_product_detail = false;
+        $with_reward_point = false;
         $with_customer_detail = false;
 
         if (isset($params['with_delivery']) && $params['with_delivery'] == 'true') {
@@ -451,10 +470,19 @@ class SalesInvoices extends Model
             $with_customer_detail = true;
             unset($params['with_customer_detail']);
         }
+
+        if (isset($params['with_reward_point']) && $params['with_reward_point'] == true) {
+            $with_reward_point = true;
+            unset($params['with_reward_point']);
+        }
         
         $db = ModelHelper::select($schema['field'], $request, __CLASS__)->where($models->table.'.id', $id);
 
         $db->with(['sales_invoice_details']);
+
+        if ($with_reward_point) {
+            $db->with(['reward_point']);
+        }
 
         if ($with_product_detail) {
 
@@ -496,6 +524,7 @@ class SalesInvoices extends Model
 
             $db->with(['sales_invoice_details.unit_detail.conversions']);
             $db->with(['sales_invoice_details.product_sku_detail']);
+            $db->with(['sales_invoice_details.reward_point']);
         }
         ModelHelper::join($schema['join'], $request, $db);
         $data = $db->first();
@@ -857,16 +886,20 @@ class SalesInvoices extends Model
                             ]);
                         }
     
-                        if ($total_point_applied > 0) {
-                            PointHistories::create([
-                                'model' => 'SalesInvoices',
-                                'model_id' => $params['id'],
-                                'contact_id' => $customer->id,
-                                'point' => $total_point_applied,
-                                'note' => '',
-                                'date' => now(),
-                                'type' => 'out'
-                            ]);
+                        if (count($reward_point_applied_ids) > 0) {
+                            $total_point_applied = RewardPoints::whereIn('id', $reward_point_applied_ids)->sum('total_point');
+
+                            if ($reward_point_applied_ids > 0) {    
+                                $point_out = PointHistories::create([
+                                    'model' => 'SalesInvoices',
+                                    'model_id' => $params['id'],
+                                    'contact_id' => $customer->id,
+                                    'point' => $total_point_applied,
+                                    'note' => '',
+                                    'date' => now(),
+                                    'type' => 'out'
+                                ]);
+                            }
                         }
                     }
     
@@ -914,6 +947,8 @@ class SalesInvoices extends Model
             $save = self::create($params);
             
             if ($save) {
+                $reward_point_applied_ids = [];
+
                 foreach ($sales_invoice_details as &$sales_invoice_detail) {
                     $sales_invoice_detail['sales_invoice_id'] = $save->id;
                     $sales_invoice_detail['ref_number'] = $params['ref_number'];
@@ -923,6 +958,10 @@ class SalesInvoices extends Model
                     $sales_invoice_detail['tax_amount'] = GlobalHelper::convertSeparator($sales_invoice_detail['tax_amount'] ?? 0, ',');
                     $sales_invoice_detail['created_at'] = now();
                     $sales_invoice_detail['updated_at'] = now();
+
+                    if (!empty($sales_invoice_detail['reward_point_id'])) {
+                        $reward_point_applied_ids[] = $sales_invoice_detail['reward_point_id'];
+                    }
                     
                     $generate_reward_point_items[] = [
                         "price" => GlobalHelper::convertSeparator($sales_invoice_detail['unit_price'] ?? 0, ','),
@@ -942,7 +981,7 @@ class SalesInvoices extends Model
                             'total_purchase' => $params['total'],
                             'chart_items' => $generate_reward_point_items,
                         ]);
-            
+
                         if ($bonus_points > 0) {
                             $point_in = PointHistories::create([
                                 'model' => 'SalesInvoices',
@@ -954,34 +993,25 @@ class SalesInvoices extends Model
                                 'type' => 'in'
                             ]);
                         }
-    
-                        // $reward_points = RewardPoints::get();
-                        // $reward_points_by_id = [];
-                        // $point_histories_out_count = 0;
-    
-                        // foreach ($reward_points as $key => $value) {
-                        //     $reward_points_by_id[$value['id']] = $value;
-                        // }
-    
-                        // if (count($reward_point_applied_ids) > 0) {
-                        //     foreach ($reward_point_applied_ids as $key => $rpa_id) {
-                        //         if (isset($reward_points_by_id[$rpa_id])) {
-                        //             $data = $reward_points_by_id[$rpa_id];
-                        //             $point_histories_out_count += floatval($data['total_point']);
-                        //         }
-                        //     }
-                        // }
-    
-                        if ($total_point_applied > 0) {
-                            $point_out = PointHistories::create([
-                                'model' => 'SalesInvoices',
-                                'model_id' => $save->id,
-                                'contact_id' => $customer->id,
-                                'point' => $total_point_applied,
-                                'note' => '',
-                                'date' => now(),
-                                'type' => 'out'
-                            ]);
+
+                        if ($save->reward_point_id && $save->point_applied) {
+                            $total_point_applied += floatval($save->point_applied);
+                        }
+
+                        if (count($reward_point_applied_ids) > 0) {
+                            $total_point_applied += floatval(RewardPoints::whereIn('id', $reward_point_applied_ids)->sum('total_point'));
+
+                            if ($reward_point_applied_ids > 0) {
+                                $point_out = PointHistories::create([
+                                    'model' => 'SalesInvoices',
+                                    'model_id' => $save->id,
+                                    'contact_id' => $customer->id,
+                                    'point' => $total_point_applied,
+                                    'note' => '',
+                                    'date' => now(),
+                                    'type' => 'out'
+                                ]);
+                            }
                         }
                     }
                 }
@@ -1024,5 +1054,127 @@ class SalesInvoices extends Model
             DB::connection('pgsql_companies')->rollBack();
             throw $th;
         }
+    }
+
+    public static function productSalesReport($start, $length, $order, $dir, $search, $filter = [])
+    {
+        $query = Products::leftJoin('units as u', 'u.id', '=', 'products.unit_id')
+            ->leftJoin('product_categories as pc', 'pc.id', '=', 'products.product_category_id')
+            ->join('sales_invoice_details as sid', function ($join) {
+                $join->on('sid.product_id', '=', 'products.id')
+                    ->whereNull('sid.deleted_at');
+            })
+            ->leftJoin('sales_invoices as si', 'si.id', '=', 'sid.sales_invoice_id');
+
+        if (!empty($filter['start_date']) && !empty($filter['end_date'])) {
+            $query->whereBetween('si.date', [
+                $filter['start_date'],
+                $filter['end_date']
+            ]);
+        }
+
+        if (!empty($filter['product_id'])) {
+            $query->where('products.id', $filter['product_id']);
+        }
+
+        if (!empty($filter['product_category_id'])) {
+            $query->where('products.product_category_id', $filter['product_category_id']);
+        }
+
+        if (!empty($filter['branch_id'])) {
+            $query->where('si.branch_id', $filter['branch_id']);
+        }
+
+        if (!empty($filter['warehouse_id'])) {
+            $query->where('si.warehouse_id', $filter['warehouse_id']);
+        }
+
+        if (!empty($filter['project_id'])) {
+            $query->where('si.project_id', $filter['project_id']);
+        }
+
+        if (!empty($filter['branch_id'])) {
+            $query->select(
+                'si.branch_name',
+                'products.code as product_code',
+                'products.name as product_name',
+                'pc.name as category_name',
+                'u.name as unit_name',
+                'si.currency_name',
+                DB::raw('SUM(sid.qty) as total_qty'),
+                DB::raw('COALESCE(SUM(sid.qty * sid.unit_price) / NULLIF(SUM(sid.qty), 0), MAX(products.sale_price)) as sale_price'),
+                DB::raw('SUM(sid.qty * sid.unit_price) as total_sales')
+            )
+            ->groupBy(
+                'si.branch_name',
+                'products.code',
+                'products.name',
+                'pc.name',
+                'u.name',
+                'si.currency_name'
+            )
+            ->orderBy('si.branch_name', 'asc');
+        } else {
+            $query->select(
+                DB::raw("'all_branch' as branch_name"),
+                'products.code as product_code',
+                'products.name as product_name',
+                'pc.name as category_name',
+                'u.name as unit_name',
+                DB::raw('MAX(si.currency_name) as currency_name'),
+                DB::raw('SUM(sid.qty) as total_qty'),
+                DB::raw('COALESCE(SUM(sid.qty * sid.unit_price) / NULLIF(SUM(sid.qty), 0), MAX(products.sale_price)) as sale_price'),
+                DB::raw('SUM(sid.qty * sid.unit_price) as total_sales')
+            )
+            ->groupBy(
+                'products.code',
+                'products.name',
+                'pc.name',
+                'u.name'
+            )
+            ->orderBy('products.name', 'asc');
+        }
+
+        if (!empty($search)) {
+            $search = strtolower($search);
+            if (!empty($filter['branch_id'])) {
+                $query->havingRaw("
+                    LOWER(products.code) LIKE ?
+                    OR LOWER(products.name) LIKE ?
+                    OR LOWER(COALESCE(pc.name, '')) LIKE ?
+                    OR LOWER(COALESCE(u.name, '')) LIKE ?
+                    OR LOWER(COALESCE(si.branch_name, '')) LIKE ?
+                ", [
+                    "%{$search}%",
+                    "%{$search}%",
+                    "%{$search}%",
+                    "%{$search}%",
+                    "%{$search}%"
+                ]);
+            } else {
+                $query->havingRaw("
+                    LOWER(products.code) LIKE ?
+                    OR LOWER(products.name) LIKE ?
+                    OR LOWER(COALESCE(pc.name, '')) LIKE ?
+                    OR LOWER(COALESCE(u.name, '')) LIKE ?
+                ", [
+                    "%{$search}%",
+                    "%{$search}%",
+                    "%{$search}%",
+                    "%{$search}%"
+                ]);
+            }
+        }
+
+        $totalFiltered = DB::connection('pgsql_companies')->query()->fromSub(clone $query, 'sub')->count();
+        if ($length > 0) {
+            $query->skip($start)->take($length);
+        }
+
+        return [
+            'data' => $query->get(),
+            'totalData' => $totalFiltered,
+            'totalFiltered' => $totalFiltered
+        ];
     }
 }

@@ -888,6 +888,7 @@ class Companies extends Model
                     $company_user = CompanyUsers::where('email', $user->email)->first();
 
                     if (!$company_user) {
+
                         $phone = $user->phone;
     
                         if (!$phone) {

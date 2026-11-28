@@ -77,7 +77,7 @@
 
 @section('main-content')
     <script>
-        let TOKEN = 'Bearer {{Session::get('_access_token')}}';
+        // let TOKEN = 'Bearer {{Session::get('_access_token')}}';
         let USER_ID = '{{ Session::get('_id') }}';
         let ROLE_ID = '{{Session::get('_role_id')}}';
         let NAME = '{{Session::get('_name')}}';
@@ -93,7 +93,6 @@
         let DEFAULT_PROJECT_NAME = '{{Session::get('general_settings.project_name')}}';
         let DEFAULT_CURRENCY_ID = '{{Session::get('general_settings.default_currency')}}';
         let DEFAULT_CURRENCY_NAME = '{{Session::get('general_settings.currency_name')}}';
-        let COMPANY_ID = '{{Session::get('_company_id')}}';
     </script>
 
     <div id="layout-wrapper">
@@ -2127,11 +2126,12 @@
                 selectedValObject = params['selected_val_object'] ?? '',
                 filter = params['filter'] ?? '',
                 modal = params['modal'] ?? '',
+                width = params['width'] ?? '100%',
                 placeholderLabel = params['placeholder_label'] ?? '{{ __('language.placeholder.select', ["name" => __('language.warehouse')]) }}',
                 isTags = parseInt(params['is_tags'] ?? 0) === 1 ? true : false;
 
             $(element).select2({
-                width: '100%',
+                width: width,
                 // minimumInputLength: 3,
                 dropdownParent: modal,
                 language: {
@@ -2145,9 +2145,10 @@
                 dropdownCssClass: "select2-sm",
                 minimumResultsForSearch: '',
                 ajax: {
-                    url: BASE_URL + "/api/warehouses?per_page=10&order[id]=desc&" + filter,
+                    url: BASE_URL + "/api/v1/warehouses?per_page=10&order[id]=desc&" + filter,
                     headers: {
                         'Authorization': TOKEN,
+                        'Company-Id': COMPANY_ID
                     },
                     dataType: "json",
                     type: "GET",
@@ -2234,13 +2235,14 @@
             let element = params['element'],
                 selectedValObject = params['selected_val_object'] ?? '',
                 filter = params['filter'] ?? '',
+                width = params['width'] ?? '100%',
                 modal = params['modal'] ?? '',
                 isTags = parseInt(params['is_tags'] ?? 0) === 1 ? true : false;
                 isNeedAll = parseInt(params['is_need_all'] ?? 0) === 1 ? true : false,
                 placeholderLabel = params['placeholder_label'] ?? '{{ __('language.placeholder.select', ["name" => __('language.branch')]) }}';
 
             $(element).select2({
-                width: '100%',
+                width: width,
                 // minimumInputLength: 3,
                 dropdownParent: modal,
                 language: {
@@ -2254,9 +2256,10 @@
                 dropdownCssClass: "select2-sm",
                 minimumResultsForSearch: '',
                 ajax: {
-                    url: BASE_URL + "/api/branches?per_page=10&order[id]=desc&" + filter,
+                    url: BASE_URL + "/api/v1/branches?per_page=10&order[id]=desc&" + filter,
                     headers: {
                         'Authorization': TOKEN,
+                        'Company-Id': COMPANY_ID
                     },
                     dataType: "json",
                     type: "GET",
@@ -2383,10 +2386,11 @@
                 filter = params['filter'] ?? '';
                 all = params['all'] ?? false;
             $.ajax({
-                url: BASE_URL + "/api/projects?all=true&order[id]=desc"+filter,
+                url: BASE_URL + "/api/v1/projects?all=true&order[id]=desc"+filter,
                 type: 'GET',
                 headers: {
-                    'Authorization': TOKEN
+                    'Authorization': TOKEN,
+                    'Company-Id': COMPANY_ID,
                 },
                 dataType: 'JSON',
                 async: isAsync,
@@ -2441,9 +2445,10 @@
                 dropdownCssClass: "select2-sm",
                 minimumResultsForSearch: '',
                 ajax: {
-                    url: BASE_URL + "/api/projects?per_page=10&order[id]=desc&" + filter,
+                    url: BASE_URL + "/api/v1/projects?per_page=10&order[id]=desc&" + filter,
                     headers: {
                         'Authorization': TOKEN,
+                        'Company-Id': COMPANY_ID,
                     },
                     dataType: "json",
                     type: "GET",
@@ -2899,10 +2904,11 @@
                 selectedVal = params['selected_val'] ?? '',
                 filter = params['filter'] ?? '';
             $.ajax({
-                url: BASE_URL + "/api/product_categories?all=true&order[id]=desc"+filter,
+                url: BASE_URL + "/api/v1/product_categories?all=true&order[id]=desc"+filter,
                 type: 'GET',
                 headers: {
-                    'Authorization': TOKEN
+                    'Authorization': TOKEN,
+                    'Company-Id': COMPANY_ID
                 },
                 dataType: 'JSON',
                 async: isAsync,
@@ -2954,9 +2960,10 @@
                 dropdownCssClass: "select2-sm",
                 minimumResultsForSearch: '',
                 ajax: {
-                    url: BASE_URL + "/api/product_categories?per_page=10&order[id]=desc&" + filter,
+                    url: BASE_URL + "/api/v1/product_categories?per_page=10&order[id]=desc&" + filter,
                     headers: {
                         'Authorization': TOKEN,
+                        'Company-Id':COMPANY_ID
                     },
                     dataType: "json",
                     type: "GET",
@@ -3062,9 +3069,10 @@
                 templateSelection: params['templateSelection'],
                 escapeMarkup: function(m) { return m; },
                 ajax: {
-                    url: BASE_URL + "/api/products?per_page=10&order[id]=desc&" + filter,
+                    url: BASE_URL + "/api/v1/products?per_page=10&order[id]=desc&" + filter,
                     headers: {
                         'Authorization': TOKEN,
+                        'Company-Id':COMPANY_ID
                     },
                     dataType: "json",
                     type: "GET",

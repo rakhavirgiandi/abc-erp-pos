@@ -100,15 +100,36 @@ class ProductController extends Controller
             foreach ($res['data'] as $row) {
                 $nestedData = $row;
                 $nestedData['action'] = '';
-                $nestedData['action'] .= '<div class="actions">';
-                $nestedData['action'] .= '<a href="#" class="btn btn-icon btn-warning" id="edit-data" data-id="'.$row['id'].'"><i class="fa fa-pencil"></i></a>';
-                $nestedData['action'] .= '&nbsp;';
-                $nestedData['action'] .= '<a href="#" class="btn btn-icon btn-danger" id="delete-data" data-id="'.$row['id'].'"><i class="fa fa-trash-o"></i></a>';
+                $nestedData['action'] .= '<div class="dropdown">';
+                $nestedData['action'] .= '    <button type="button" class="btn btn-transparent btn-sm btn-icon" data-bs-toggle="dropdown" aria-expanded="false"><span class="mdi mdi-dots-horizontal text-muted fs-5"></span></button>';
+                $nestedData['action'] .= '    <div class="dropdown-menu dropdown-menu-animated">';
+                $nestedData['action'] .= '        <a class="dropdown-item cursor-pointer" id="detail-data" data-id="'.$row['id'].'">Detail</a>';
+                $nestedData['action'] .= '    </div>';
                 $nestedData['action'] .= '</div>';
 
                 $data[] = $nestedData;
             }
         }
+
+        $rows  = [];
+
+        // if ($request->is_from_server) {
+        //     $url = config('services.admin_credentials.server_url') . "/api/v1/product_stock_datatables";
+        //     $query = http_build_query([
+        //         'start'  => $request->start,
+        //         'length' => $request->length,
+        //         'search' => $request->search['value'] ?? '',
+        //         'order'  => $request->order,
+        //         'draw'   => $request->draw,
+        //         'warehouse_id'   => $request->warehouse_id ?? null,
+        //         'product_id'   => $request->product_id ?? null,
+        //     ]);
+            
+        //     $fullUrl = $url . '?' . $query;
+        //     $result = NetworkHelper::curlWithToken($fullUrl);
+
+        //     $rows = $result['data'] ?? [];
+        // }
 
         $json_data = [
             'draw'  => intval($request->draw),

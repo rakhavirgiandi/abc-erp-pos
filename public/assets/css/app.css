@@ -6764,7 +6764,7 @@ s .rich-list-append {
 }
 
 
-.admin-sidebar .sidebar-item:hover {
+.admin-sidebar .sidebar-item:hover, .admin-sidebar .sidebar-item.active {
     background-color: rgba(var(--bs-secondary-rgb), 0.1);
     color: rgba(var(--bs-secondary-rgb));
 }
@@ -6809,4 +6809,14 @@ s .rich-list-append {
 
 .admin-sidebar .sidebar-body::-webkit-scrollbar-track {
     background: transparent;
+}
+
+.menu .menu-item.active {
+    background-color: rgba(var(--bs-secondary-rgb), 0.15);
+    color: var(--bs-secondary) !important;
+}
+
+.menu .menu-item:hover {
+    background-color: rgba(var(--bs-secondary-rgb), 0.15);
+    color: var(--bs-secondary) !important;
 }

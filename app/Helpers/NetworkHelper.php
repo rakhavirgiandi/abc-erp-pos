@@ -96,7 +96,7 @@ class NetworkHelper
         } else {
             $token = self::getAccessToken();
         }
-
+        
         $response = self::executeCurl($url, $token, $httpCode, $server_token);
         $decoded = json_decode($response, true);
 

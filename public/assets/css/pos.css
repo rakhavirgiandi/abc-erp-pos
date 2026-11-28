@@ -57,7 +57,7 @@
 
  #layout-wrapper, [data-mode="pos-settings"] #layout-wrapper {
     min-width: var(--pos-layout-min-width);
-    height: 100vh;
+    height: calc(100vh - 38px);
 }
 
  [data-mode="pos-settings"] #layout-wrapper {
@@ -121,6 +121,7 @@
 }
 
  .main-content .page-content {
+    height: calc(100vh - 38px);
     padding: calc(var(--bs-app-header-height) + 16px) .9rem calc(var(--bs-app-header-height) + 16px) 16px;
 }
 
@@ -410,4 +411,13 @@
 .product-reward-point-card.selected .point-box {
     background: var(--bs-secondary);
     color: #fff;
+}
+
+.discount-reward-point-card {
+    cursor: pointer;
+}
+
+.discount-reward-point-card.selected {
+        background-color: rgba(var(--bs-secondary-rgb), 0.15);
+    border: 1px solid var(--bs-secondary) !important;
 }

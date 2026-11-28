@@ -58,7 +58,7 @@
 @section('content')
 <script type="text/javascript">
 	// let BASE_URL = '{{ env('APP_URL') }}';
-	let TOKEN = 'Bearer {{Session::get('_access_token')}}';
+	// let TOKEN = 'Bearer {{Session::get('_access_token')}}';
 	let EMAIL = '{{Session::get('_email')}}';
 	let NAME = '{{Session::get('_name')}}';
 	let PHONE = '{{Session::get('_phone')}}';

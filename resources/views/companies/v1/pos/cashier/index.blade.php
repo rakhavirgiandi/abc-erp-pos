@@ -393,6 +393,8 @@
                         <span class="badge badge-label-secondary rounded-pill fw-bold" style="font-size: 14px" id="order-item-total-label"></span>
                     </div>
                 </div>
+                <div class="w-100 py-2 px-4 d-none" id="point-used-alert" style="background-color: rgba(var(--bs-warning-rgb), 0.15); color: var(--bs-warning);">
+                </div>
                 <div class="flex-fill overflow-auto" id="order-list-container">
                 </div>
                 <div class="bg-white border-top">
@@ -467,7 +469,7 @@
                             <p class="mb-0" style="font-size: 16px" id="subtotal-info">0</p>
                         </div>
                         <div class="d-flex justify-content-between text-danger">
-                            <p class="mb-0" style="font-size: 16px">Diskon</p>
+                            <p class="mb-0" style="font-size: 16px">Total Diskon</p>
                             <p class="mb-0" style="font-size: 16px" id="total-discount-info">- 0</p>
                         </div>
                         <div class="d-flex justify-content-between">
@@ -544,7 +546,7 @@
         const IS_CAN_DELETE_ITEM = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.delete-item-transaction') || config('user_companies.details')->hasRole('SuperAdmin') }}';
         const IS_CAN_UNIT_ITEM = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.change-unit') || config('user_companies.details')->hasRole('SuperAdmin') }}';
         const IS_CAN_HOLD_TRANSACTION = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.hold-transaction') || config('user_companies.details')->hasRole('SuperAdmin') }}';
-        const IS_CAN_REPRINT_TRANSACTION = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.reprint') || config('user_companies.details')->hasRole('SuperAdmin') }}';
+        const IS_CAN_PRINT_TRANSACTION = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.print') || config('user_companies.details')->hasRole('SuperAdmin') }}';
         const IS_CAN_REDEEM_TRANSACTION = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.redeem-transaction') || config('user_companies.details')->hasRole('SuperAdmin') }}';
         const IS_CAN_VOID_TRANSACTION = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.void-transaction') || config('user_companies.details')->hasRole('SuperAdmin') }}'        
         const IS_CAN_STOCK_WAREHOUSE = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.stock-warehouse') || config('user_companies.details')->hasRole('SuperAdmin') }}'
@@ -552,6 +554,7 @@
         const IS_CAN_ACCESS_SETTINGS = '{{ config('user_companies.is_supervisor') || config('user_companies.details')->can('pos.settings') || config('user_companies.details')->hasRole('SuperAdmin') }}'
         
         const IS_DISPLAY_CATALOG_MODE = '{{ config('general_settings.is_use_product_catalog') }}' == 'true' ? true : false;
+        const IS_ACCESS_TO_POS = true;
 
         const isOnpremise = '{{ config('services.is_onpremise') }}';
 
@@ -579,7 +582,7 @@
         $("#input-product-qty").on("touchspin.on.stopspin", formatQty);
         $("#input-product-qty").on("blur change", formatQty);
 
-        let totalPointApplied = 0;
+        let discountPointApplied = 0;
         let totalDiscountPoint = 0;
         let totalPointIsAppliedStatus = false;
 
@@ -627,17 +630,15 @@
         let loadRewardPointProductIsLast = false;
         let rewardPointProductRowsCount = 0;
         let rewardPointProductListMap = new Map();
-        let selectedRewardPointProductId = null;
-        let selectedRewardPointProduct = {};
-        let rewardPointModalHasBeenOpen = false;
+
         let exchangePointProductTabHasBeenOpen = false;
 
         let rewardPointPage = 1;
         let loadRewardPointIsLoading = false;
         let loadRewardPointIsLast = false;
         let rewardPointListMap = new Map();
-        let selectedRewardPointId = null;
-        let selectedRewardPoint = {};
+        // let selectedRewardPointId = null;
+        // let selectedRewardPoint = {};
         
         let paymentMethodPage = 1;
         let loadPaymentMethodIsLoading = false;
@@ -684,6 +685,52 @@
 
         let productStockDt;
 
+        let discountApplied = {}
+
+        let discountRewardPointsApplied = {};
+
+        let setDiscountRewardPointsApplied = (data = {}) => {
+
+            const {
+                id = null,
+                total_point = 0,
+                discount_value = 0,
+                discount_type = 'amount',
+                maximum_discount_amount = 0,
+            } = data || {}
+
+            discountRewardPointsApplied.id = id;
+            discountRewardPointsApplied.total_point = parseFloat(total_point);
+            discountRewardPointsApplied.discount_value = parseFloat(discount_value);
+            discountRewardPointsApplied.discount_type = discount_type;
+            discountRewardPointsApplied.maximum_discount_amount = parseFloat(maximum_discount_amount);
+        }
+
+        // const getDiscountRewardPointsApplied = () => {
+        //     const {
+        //         discount_value = 0,
+        //         discount_type = 'amount',
+        //         maximum_discount_amount = 0
+        //     } = discountRewardPointsApplied || {}
+
+        //     let items = [...productOrderListMap.values()];
+        //     const calculateItemFormula = getCalculateItemsFormula(items);
+
+        //     let discount = 0;
+
+        //     const discountValue = isNaN(Number(discountApplied?.discount_value)) ? 0 : parseFloat(discountApplied.discount_value);
+            
+        //     if (discountApplied.discount_type === 'percentage') {
+        //         discount = calculateItemFormula.total * (discountValue / 100);
+        //     }
+            
+        //     if (discountApplied.discount_type === 'amount') {
+        //         discount = discountValue;
+        //     }
+
+        //     let total = calculateItemFormula?.total - discount;
+        // }
+
         let authenticateSupervisorOnSuccess = null;
 
         $('#input-product-unit').select2({
@@ -692,7 +739,7 @@
 
         getUserSearch({
             element: $('#input-supervisor-auth-user_id'),
-            filter: 'is_supervisor=1',
+            filter: 'or[role_id]=1&or[is_supervisor]=1&branch_id={{ config('user_companies.branch_id') }}',
             modal: $('#access-denied-modal'),
         })
 
@@ -701,20 +748,26 @@
             if (onSuccess && typeof onSuccess === 'function') {
                 authenticateSupervisorOnSuccess = onSuccess
             }
-        } 
+        }
+
+        const getTotalPointApplied = () => {
+            let total = 0;
+
+            total += discountPointApplied;
+        }
 
         const resetPointExchange = (resetInput = true) => {
-            totalPointApplied = 0;
-            totalDiscountPoint = 0;
-            if (resetInput) {
-                $('#input-point').numericInput('setValue', 0);
-                $('#input-point').numericInput('destroy');
-                $('#input-point').numericInput({
-                    allowNegative: true
-                });
-            }
-            $('#input-discount-point').val(0)
-            $('#redeem-total-discount-placeholder').html('Rp 0');
+            // totalPointApplied = 0;
+            // totalDiscountPoint = 0;
+            // if (resetInput) {
+            //     $('#input-point').numericInput('setValue', 0);
+            //     $('#input-point').numericInput('destroy');
+            //     $('#input-point').numericInput({
+            //         allowNegative: true
+            //     });
+            // }
+            // $('#input-discount-point').val(0)
+            // $('#redeem-total-discount-placeholder').html('Rp 0');
         }
 
         const setCustomerDefaultValue = () => {
@@ -1034,7 +1087,7 @@
             selectedOrderProductId = null;
             selectedCustomer = {};
             selectedCustomerIdRewardPoint = null;
-            rewardPointsAppliedMap.clear()
+            // rewardPointsAppliedMap.clear()
             deletedRewardPointIds = [];
             hideAllModal();
             getSelectedCustomerInfo(setDefaultCustomer);
@@ -1042,6 +1095,7 @@
             $('#input-total_payment').numericInput('setValue', 0);
             $('#input-variant-product_id').val('');
             resetPointExchange();
+            setDiscountRewardPointsApplied();
             setTotalInfo();
             selectedProductIdLoadUnit = null;
             $('table#customer-table tbody tr').removeAttr('data-selected');
@@ -1253,6 +1307,31 @@
                 selectedOrderItem.attr('data-selected', "true");
                 selectedOrderProductId = productId;
 
+                const item = productOrderListMap.get(productId);
+
+                if (item?.reward_point_id) {
+                    $('#price-shortcut-toggle').prop('disabled',  true)
+                    $('#discount-percentage-shortcut-toggle').prop('disabled',  true)
+                    $('#discount-type-amount-shortcut-toggle').prop('disabled',  true)
+                    $('#unit-shortcut-toggle').prop('disabled',  true)
+                    $('#qty-shortcut-toggle').prop('disabled',  true)
+
+                    $('#input-price-'+productId).prop('disabled', true);
+                    $('#input-qty-'+productId).prop('disabled', true);
+                    $('#input-discount-value-'+productId).prop('disabled', true);
+                } else {
+                    $('#price-shortcut-toggle').prop('disabled',  false)
+                    $('#discount-percentage-shortcut-toggle').prop('disabled',  false)
+                    $('#discount-type-amount-shortcut-toggle').prop('disabled',  false)
+                    $('#unit-shortcut-toggle').prop('disabled',  false)
+                    $('#qty-shortcut-toggle').prop('disabled',  false)
+                    
+                    $('#input-price-'+productId).prop('disabled', false);
+                    $('#input-qty-'+productId).prop('disabled', false);
+                    $('#input-discount-value-'+productId).prop('disabled', false);
+
+                }
+
             } else {
                 selectedOrderProductId = null;
             }
@@ -1269,7 +1348,8 @@
 
             const {
                 unitId = null,
-                variantSign = null
+                variantSign = null,
+                price = null,
             } = params || {}
 
             const seen = {};
@@ -1277,17 +1357,22 @@
             for (const [key, item] of productOrderListMap) {
                 const productId = item?.detail?.id;
                 const itemUnitId = item?.unit_id;
+                const itemPrice = parseFloat(item?.price);
                 const variantSignItem = item?.variant_sign;
                 let fp = productId+'|'+itemUnitId;
 
                 if (variantSignItem) {
                     fp += '|'+variantSignItem;
                 }
+                
+                if (price && parseFloat(price) == itemPrice) {
+                    fp += '|'+itemPrice;
+                }
 
                 seen[fp] = key;
             }
 
-            const fingerprint = `${id}|${unitId}${variantSign ? '|'+variantSign : ''}`;
+            const fingerprint = `${id}|${unitId}${variantSign ? '|'+variantSign : ''}${price ? '|'+parseFloat(price) : ''}`;
 
             return seen[fingerprint] ? seen[fingerprint] : null;
         }
@@ -1329,8 +1414,10 @@
             if (params?.is_new_item) {
                 const duplicateOrderItemId = getDuplicateOrderItemId(id, {
                     unitId: params.unit_id ? params.unit_id : null,
-                    variantSign: selectedVariantSign
+                    variantSign: selectedVariantSign,
+                    price: params?.price
                 });
+                
 
                 if (duplicateOrderItemId) {
                     let getProductOrderList = productOrderListMap.get(duplicateOrderItemId);
@@ -1354,10 +1441,10 @@
                     params.qty = params?.qty ? (isNaN(params?.qty) ? 1 : parseFloat(params?.qty)) : 1;
 
                     productOrderListMap.set(id, {
-                        price: Number.isNaN(parseFloat(getProductList.sale_price)) ? 0 : parseFloat(getProductList.sale_price),
+                        price: Number.isNaN(parseFloat(getProductList?.sale_price)) ? 0 : parseFloat(getProductList?.sale_price),
                         unit_id: params?.unit_id ? params.unit_id : getProductList?.unit_id,
                         unit_name: params?.unit_name && params?.unit_id ? params?.unit_name : getProductList?.unit_name,
-                        tax: Number.isNaN(parseFloat(getProductList.sale_tax)) ? 0 : parseFloat(getProductList.sale_tax),
+                        tax: Number.isNaN(parseFloat(getProductList?.sale_tax)) ? 0 : parseFloat(getProductList?.sale_tax),
                         tax_id: getProductList?.sale_tax_id,
                         tax_code: getProductList?.sale_tax_code,
                         detail: getProductList,
@@ -1416,7 +1503,7 @@
 
                 const subtotal = qty * price;
 
-                let discountValue = isNaN(Number(discount_value)) ? 0 : parseFloat(discount_value)
+                let discountValue = isNaN(Number(discount_value)) ? 0 : parseFloat(discount_value);
 
                 let discountAmount = 0;
 
@@ -1493,7 +1580,7 @@
                                 </div>
                                 <div class="flex-fill">
                                     <div class="d-flex justify-content-between mb-1">
-                                        <h6 class="fw-bold mb-0 text-primary">${name} <span class="fw-normal unit_name-placeholder">(${unitName})</span></h6>
+                                        <h6 class="fw-bold mb-0 text-primary">${data?.reward_point?.id ? '<i class="ti ti-gift"></i>' : '' } ${name} <span class="fw-normal unit_name-placeholder">(${unitName})</span></h6>
                                         <h6 class="fw-bold mb-0 total-price-placeholder">${totalPrice?.toLocaleString('en')}</h6>
                                     </div>
                                     <div class="d-flex justify-content-between">
@@ -1536,7 +1623,7 @@
                     if (discountType === 'percentage' ) {
                         $('#input-discount-value-'+id).numericInput({
                             allowNegative: false,
-                            minValue: 100
+                            maxValue: 100
                         });
                     } else {
                         $('#input-discount-value-'+id).numericInput({
@@ -2675,6 +2762,7 @@
                             is_new_item: true,
                             unit_id: getProductList.unit_id,
                             unit_name: getProductList.unit_name,
+                            price: getProductList.sale_price,
                             note: note,
                             callback: (data) => {
                                 setMultiplePrice(data._id);
@@ -2801,10 +2889,20 @@
                     let data = res.data?.[0];
                     
                     if (data) {
-                        const getDuplicateItemId = getDuplicateOrderItemId(data?.id);
+                        const getDuplicateItemId = getDuplicateOrderItemId(data?.id, {
+                            unitId: data.unit_id,
+                            price: data.price
+                        });
+                
                         if (getDuplicateItemId) {
                             putProductToOrderList(data.id, {
+                                price: Number.isNaN(parseFloat(data.sale_price)) ? 0 : parseFloat(data.sale_price),
+                                unit_id: data?.unit_id,
+                                unit_name: data?.unit_name,
                                 is_new_item: true,
+                                tax_id: data?.sale_tax_id,
+                                tax_code: data?.sale_tax_code,
+                                detail: data
                             })
                         } else {
                             putProductToOrderList(generateOrderId(), {
@@ -2816,7 +2914,7 @@
                                 tax_code: data?.sale_tax_code,
                                 qty: 1,
                                 detail: data,
-                                is_other_item: 1
+                                is_new_item: true
                             });
                         }
                     }
@@ -2867,7 +2965,8 @@
                 
                 if (isScanner && $('#input-search-product').is(":focus") && !$('html').attr('data-shortcut-mode')) {
                     scanProduct(buffer);
-                    $('#input-search-product').val('')
+                    $('#input-search-product').val('');
+                    $('#reset-input-search-product-toggle').addClass('d-none');
                 }
             
                 buffer = '';
@@ -3190,11 +3289,13 @@
                 selectedCustomer = customerListMap.get(selectedCustomerId);
                 $('#customer-modal').modal('hide');
                 setMultiplePrice()
-                rewardPointsAppliedMap.clear();
+                // rewardPointsAppliedMap.clear();
+                setDiscountRewardPointsApplied()
+
                 $('.apply-point-toggle').removeClass('selected');
                 resetPointExchange();
                 for (const [key, item] of productOrderListMap) {
-                    if (item?.is_reward_item == true) {
+                    if (item?.reward_point_id) {
                         removeProductFromOrderList(key)
                     }
                 }
@@ -3234,39 +3335,21 @@
             resetShortcutMode()
             // deletedRewardPointIds = [];
             const mainFunc = () => {
+                $('#redeem-customer-name-placeholder').html('')
+                $('#redeem-contact-group-name-placeholder').html('')
+                $('#redeem-total-point-placeholder').html(0);
+                
                 if (selectedCustomer?.id) {
-                    $('#redeem-customer-name-placeholder').html('')
-                    $('#redeem-contact-group-name-placeholder').html('')
-                    $('#redeem-total-point-placeholder').html(0);
         
                     const pointBalance = Number(selectedCustomer?.point_balance) ?? 0;
                     
                     $('#redeem-customer-name-placeholder').html(selectedCustomer?.name)
                     $('#redeem-contact-group-name-placeholder').html(selectedCustomer?.contact_group_name)
                     $('#redeem-total-point-placeholder').html(pointBalance?.toLocaleString('en'));
-        
-                    if (rewardPointPage == 1) {
-                        loadRewardPoints({
-                            refresh: true
-                        })
-                    }
-                    
-                    if (selectedCustomer.id !== selectedCustomerIdRewardPoint) {
-                        $('#input-point').numericInput('clear');
-                        $('#input-point').numericInput('destroy');
-                        $('#input-point').numericInput({
-                            allowNegative: false,
-                            maxValue: parseFloat(selectedCustomer.point_balance)
-                        });
-                        totalPointApplied = 0;
-                        totalDiscountPoint = 0;
-                        $('#input-point').numericInput('setValue', 0);
-                        $('#input-discount-point').val(0)
-                        $('#redeem-total-discount-placeholder').html('Rp 0');
-                    } else {
-                        
-                        $('#input-point').numericInput('setValue', totalPointApplied);
-                    }
+
+                    $('#input-point').numericInput('setValue', 0);
+                    $('.product-reward-point-card').removeClass('selected')
+
                     $('#redeem-modal').modal('show');
                     
                     selectedCustomerIdRewardPoint = selectedCustomer?.id;
@@ -3280,7 +3363,6 @@
                     mainFunc()
                 })
             }
-
         });
 
         $('#exchange-point-product-list').on('scroll', function () {
@@ -3383,7 +3465,7 @@
                                     
                                     let afterPriceCalculate = getCalculateItemformula(productItem);
                                     
-                                    html += '<div class="card border m-0 product-reward-point-card" data-point="'+item.total_point+'">'
+                                    html += '<div class="card border m-0 product-reward-point-card" data-point="'+item.total_point+'" data-id="'+item.id+'">'
                                     html += '    <div class="card-body" style="padding: .75rem;">'
                                     html += '       <div class="d-flex gap-3">'
                                     html += '           <div>'
@@ -3409,7 +3491,7 @@
                                     html += '    </div>'
                                     html += '</div>'
 
-                                    productListMap.set(item?.product_id, item?.product);
+                                    // productListMap.set(item?.product_id, item?.product);
                                     rewardPointProductListMap.set(item.id, item);
                                 }
                             });
@@ -3450,120 +3532,186 @@
 
         // }
 
-        const setRewardPointDiscountInfo = (rewardPointDiscountId) => {
+        // const setRewardPointDiscountInfo = (rewardPointDiscountId) => {
 
-            const data = rewardPointsAppliedMap.get(rewardPointDiscountId)
+        //     const data = rewardPointsAppliedMap.get(rewardPointDiscountId)
 
-            if (data) {
-                const calculateTotal = getCalculateTotal();
+        //     if (data) {
+        //         const calculateTotal = getCalculateTotal();
     
-                let totalDiscount = 0;
+        //         let totalDiscount = 0;
                 
-                if (data?.discount_type == 'percentage') {
-                    totalDiscount = calculateTotal?.total * (data?.discount_percentage / 100);
-                } else if (data?.discount_type == 'amount') {
-                    totalDiscount = data?.discount_amount;
-                }
+        //         if (data?.discount_type == 'percentage') {
+        //             totalDiscount = calculateTotal?.total * (data?.discount_percentage / 100);
+        //         } else if (data?.discount_type == 'amount') {
+        //             totalDiscount = data?.discount_amount;
+        //         }
                 
-                if (totalDiscount > data?.maximum_discount_amount) {
-                    totalDiscount = data?.maximum_discount_amount;
-                }
+        //         if (totalDiscount > data?.maximum_discount_amount) {
+        //             totalDiscount = data?.maximum_discount_amount;
+        //         }
     
-                let calculateDiscount = calculateTotal?.total - totalDiscount;
+        //         let calculateDiscount = calculateTotal?.total - totalDiscount;
     
-                $('#redeem-total-discount-placeholder').html(totalDiscount?.toLocaleString('en'))
-                $('#redeem-maximum-discount-amount-placeholder').html(data?.maximum_discount_amount?.toLocaleString('en'));
-            }
-        }
+        //         $('#redeem-total-discount-placeholder').html(totalDiscount?.toLocaleString('en'))
+        //         $('#redeem-maximum-discount-amount-placeholder').html(data?.maximum_discount_amount?.toLocaleString('en'));
+        //     }
+        // }
 
-        const putRewardPoint = (id, data, params = {}) => {
+        // const putRewardPoint = (id, data, params = {}) => {
 
-            if (data?.benefit_type === 'product') {
+        //     if (data?.benefit_type === 'product') {
                 
-                const el = $('.reward-point-product-item[data-id="'+id+'"]');
-                const pointBalance = Number(selectedCustomer?.point_balance) ?? 0;
+        //         const el = $('.reward-point-product-item[data-id="'+id+'"]');
+        //         const pointBalance = Number(selectedCustomer?.point_balance) ?? 0;
 
-                if (el?.length < 1 && rewardPointsAppliedMap.get(id)) {
+        //         if (el?.length < 1 && rewardPointsAppliedMap.get(id)) {
 
-                    let productItem = '';
-                    let isDisabled = false;
+        //             let productItem = '';
+        //             let isDisabled = false;
                             
-                    if (data?.total_point > pointBalance) {
-                        return
-                    }
+        //             if (data?.total_point > pointBalance) {
+        //                 return
+        //             }
     
-                    let discountHtml = '';
+        //             let discountHtml = '';
                     
-                    if (data?.discount_type === 'percentage') {
-                        discountHtml = '<span class="fw-normal text-body" style="font-size: 10px">('+data?.discount_percentage+'%)</span>';
-                    } else {
-                        discountHtml = '<span class="fw-normal text-body" style="font-size: 10px">(-'+item?.discount_amount+')</span>';
-                    }
+        //             if (data?.discount_type === 'percentage') {
+        //                 discountHtml = '<span class="fw-normal text-body" style="font-size: 10px">('+data?.discount_percentage+'%)</span>';
+        //             } else {
+        //                 discountHtml = '<span class="fw-normal text-body" style="font-size: 10px">(-'+item?.discount_amount+')</span>';
+        //             }
                             
-                    productItem += '<div class="col-6">'
-                    productItem +=      '<div class="reward-point-product-item selected '+(isDisabled ? 'disabled' : '')+'" data-total_point="'+data?.total_point+'" data-id="'+data?.id+'">'
-                    productItem +=          '<h6 class="name-placeholder">'+data?.product_name+'</h6>'
-                    productItem +=          '<h6 class="total-point-placeholder">'+data?.total_point+' Poin '+discountHtml+'</h6>'
-                    productItem +=      '</div>'
-                    productItem +=  '</div>'
+        //             productItem += '<div class="col-6">'
+        //             productItem +=      '<div class="reward-point-product-item selected '+(isDisabled ? 'disabled' : '')+'" data-total_point="'+data?.total_point+'" data-id="'+data?.id+'">'
+        //             productItem +=          '<h6 class="name-placeholder">'+data?.product_name+'</h6>'
+        //             productItem +=          '<h6 class="total-point-placeholder">'+data?.total_point+' Poin '+discountHtml+'</h6>'
+        //             productItem +=      '</div>'
+        //             productItem +=  '</div>'
 
-                    rewardPointProductListMap.set(data.id, data)
+        //             rewardPointProductListMap.set(data.id, data)
                                 
-                    $('#reward-point-product-item-container').append(productItem);
-                } else {
-                    const elAlready = $('.reward-point-product-item[data-id="'+id+'"]:not(.disabled)');
+        //             $('#reward-point-product-item-container').append(productItem);
+        //         } else {
+        //             const elAlready = $('.reward-point-product-item[data-id="'+id+'"]:not(.disabled)');
                     
-                    if (!elAlready.hasClass('selected')) {
-                        elAlready.addClass('selected');
-                        rewardPointsAppliedMap.set(id, data);
-                        if (deletedRewardPointIds.includes(id)) {
-                            deletedRewardPointIds = deletedRewardPointIds.filter(item => item !== id);
-                        }
-                    } else {
-                        elAlready.removeClass('selected');        
-                        rewardPointsAppliedMap.delete(id);
-                        deletedRewardPointIds.push(id);
-                    }
-                }
-            }
+        //             if (!elAlready.hasClass('selected')) {
+        //                 elAlready.addClass('selected');
+        //                 rewardPointsAppliedMap.set(id, data);
+        //                 if (deletedRewardPointIds.includes(id)) {
+        //                     deletedRewardPointIds = deletedRewardPointIds.filter(item => item !== id);
+        //                 }
+        //             } else {
+        //                 elAlready.removeClass('selected');        
+        //                 rewardPointsAppliedMap.delete(id);
+        //                 deletedRewardPointIds.push(id);
+        //             }
+        //         }
+        //     }
 
-            // validateTotalPointExchange();
+        //     // validateTotalPointExchange();
             
+        // }
+
+        // $(document).on('click', '.reward-point-product-item:not(.disabled)', function () {
+
+        //     const $this = $(this);
+        //     const dataId = $this.data('id');
+
+        //     const data = rewardPointProductListMap.get(dataId);
+
+        //     if (data) {
+        //         putRewardPoint(dataId, data);
+        //     }
+        // });
+
+        const getDiscountRewardPointSelected = () => {
+            const dataDiscountType = $('.discount-reward-point-card.selected').data('discount_type') ?? 'amount';
+            const dataDiscountPercentage = $('.discount-reward-point-card.selected').data('discount_percentage') ?? null;
+            const dataDiscountAmount = $('.discount-reward-point-card.selected').data('discount_amount') ?? null;
+            const dataMaxDiscountAmount = $('.discount-reward-point-card.selected').data('maximum_discount_amount') ?? null;
+            const dataTotalPoint = $('.discount-reward-point-card.selected')?.data('total_point') ?? 0;
+            const isMultiple = $('.discount-reward-point-card.selected').data('is_multiple') ?? 0;
+            const id = $('.discount-reward-point-card.selected').data('id') ?? null;
+
+            return {
+                id: id,
+                total_point: parseFloat(dataTotalPoint ?? 0),
+                discount_type: dataDiscountType,
+                discount_value: dataDiscountType == 'amount' ? dataDiscountAmount : dataDiscountPercentage,
+                maximum_discount_amount: dataMaxDiscountAmount,
+                is_multiple: isMultiple
+            }
         }
 
-        $(document).on('click', '.reward-point-product-item:not(.disabled)', function () {
+        const getSelectedRewardProducts = () => {
+            const items = [];
+            $('.product-reward-point-card.selected').each((i, e) => {
+                const data = rewardPointProductListMap.get($(e).data('id'));
+                if (data?.product) items.push(data);
+            });
+            return items;
+        };
 
-            const $this = $(this);
-            const dataId = $this.data('id');
-
-            const data = rewardPointProductListMap.get(dataId);
-
-            if (data) {
-                putRewardPoint(dataId, data);
+        const getCalculateRewardPoint = () => {
+            const sel = getDiscountRewardPointSelected();
+            const inputPoint = Number($('#input-point').numericInput('getRaw')) || 0;
+        
+            let discount_point = {
+                total_point: 0,
+                discount_value: 0,
+                discount_type: 'amount',
+                maximum_discount_amount: 0,
+            };
+        
+            if (sel.total_point && inputPoint > 0) {
+                const isAmount = sel.discount_type === 'amount';
+                const multiplier = sel.is_multiple && isAmount ? Math.floor(inputPoint / sel.total_point) : 1;
+            
+                discount_point = {
+                    id: sel.id,
+                    total_point: multiplier * sel.total_point,
+                    discount_value: parseFloat(sel.discount_value ?? 0) * multiplier,
+                    discount_type: sel.discount_type,
+                    maximum_discount_amount: parseFloat(sel.maximum_discount_amount ?? 0) || 0,
+                };
             }
-        });
+        
+            const items = getSelectedRewardProducts();
+            const product_point = {
+                total_point: items.reduce((sum, d) => sum + (Number(d.total_point) || 0), 0),
+                items,
+            };
+        
+            return {
+                discount_point,
+                product_point,
+                total_point: discount_point.total_point + product_point.total_point,
+            };
+        };
 
         $(document).on('click', '#submit-redeem-toggle', function () {
-            // totalDiscountPoint = getCalculateTotal().total - parseFloat($('#input-discount-point').val() ? $('#input-discount-point').val() : 0);
-            const productOrder = [...productOrderListMap.values()];
-
-            console.log(productOrder);
-            
-
-            // const getCalculateItemsFormula();
-
-            if (applyPointIsValid()) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Gagal',
-                    html: 'Jumlah poin yang ditukarkan tidak sah'
-                });
+            const error = validateRedeem();
+            if (error) {
+                Swal.fire({ icon: 'error', title: 'Gagal', html: error });
+                return;
             }
-
+        
+            const rewardCalc = getCalculateRewardPoint();
+            const { discount_point, product_point } = rewardCalc;
+        
+            let detailHtml = '';
+            if (discount_point.total_point > 0) {
+                detailHtml += `<br>- Diskon: ${discount_point.total_point.toLocaleString('en')} poin`;
+            }
+            if (product_point.items.length > 0) {
+                detailHtml += `<br>- Produk reward (${product_point.items.length}): ${product_point.total_point.toLocaleString('en')} poin`;
+            }
+        
             withShortcutSwal({
                 title: "Dibutuhkan konfirmasi",
                 icon: 'warning',
-                html: `Apakah anda yakin ingin menukarkan poin dengan jumlah ${totalPoint} pada transakasi ini?`,
+                html: `Apakah anda yakin ingin menukarkan total ${rewardCalc.total_point.toLocaleString('en')} poin pada transaksi ini?${detailHtml}`,
                 showCancelButton: true,
                 confirmButtonColor: 'var(--bs-success)',
                 cancelButtonColor: 'var(--bs-danger)',
@@ -3572,63 +3720,105 @@
                 reverseButtons: true
             }).then((result) => {
                 if (result.isConfirmed) {
+                    setDiscountRewardPointsApplied(discount_point);
+                
+                    product_point.items.forEach((data) => {
+                        const product = data.product;
                     
+                        putProductToOrderList(generateOrderId(), {
+                            price: Number.isNaN(parseFloat(product.sale_price)) ? 0 : parseFloat(product.sale_price),
+                            discount_value: data.discount_type == 'amount' ? data.discount_amount : data.discount_percentage,
+                            discount_type: data.discount_type,
+                            unit_id: product.unit_id,
+                            unit_name: product.unit_name,
+                            qty: data.qty,
+                            detail: product,
+                            is_new_item: true,
+                            reward_point_id: data.id,
+                            total_point: data.total_point,
+                        });
+                    });
+                
+                    Swal.close();
+                    $('#redeem-modal').modal('hide');
+                    setTotalInfo();
+                    return;
                 }
-
-                Swal.close()
-            })
-
-            // if (applyPointIsValid()) {
-            //     totalPointApplied = $('#input-point').numericInput('getRaw');
-            // } else {
-            //     totalPointApplied = 0;
-            // }
-
-            // totalDiscountPoint = getCalculateTotal().total - parseFloat($('#input-discount-point').val() ? $('#input-discount-point').val() : 0);
             
-            // for (const [key, val] of rewardPointsAppliedMap) {
-            //     rewardPointsAppliedMap.set(key, { ...val, is_applied: true });
-            // }
-
-            // $('#redeem-modal').modal('hide')
-            // setTotalInfo()
-            
+                Swal.close();
+                setTotalInfo();
+            });
         });
 
-        const applyPointIsValid = () => {
+        const getTotalPoint = () => {
             let totalPoint = 0;
-            totalPoint += $('#input-point').numericInput('getRaw');
+            
+            totalPoint += $('#input-point').numericInput('getRaw') ?? 0;
 
             $('.product-reward-point-card.selected').each((idx, e) => {
                 totalPoint += parseFloat($(e).attr('data-point') ?? 0);
-            })
+            });
 
-            if (totalPoint > 0 && totalPoint <= Number(selectedCustomer?.point_balance)) {
-                return true;
-            }
-
-                // if (($('#input-point').numericInput('getRaw') * pointCalculate) > getCalculateTotal().total) {
-                //     return false
-                // }
-
-                // const data = [...rewardPointsAppliedMap.values()];
-
-                // if (data?.length > 0) {
-                //     data.forEach((val, index) => {
-                //         let totalPoint = val.total_point;
-                //         if (val?.benefit_type == 'discount') {
-                //             totalPoint = val?.input_point ? val?.input_point : val?.total_point
-                //         }
-                //         totalPointExchange += Number(totalPoint);
-                //     })
-                    
-                //     if (totalPointExchange > totalPointCutomer) {
-                //         return false;
-                //     }   
-                // }
-
-            return false;
+            return totalPoint;
         }
+
+        const getTotalPointCustomer = () => {
+            
+        }
+
+        const validateRedeem = () => {
+            const balance = Number(selectedCustomer?.point_balance) || 0;
+            const inputPoint = Number($('#input-point').numericInput('getRaw')) || 0;
+            const card = getDiscountRewardPointSelected();
+            const calc = getCalculateRewardPoint();
+            const { discount_point, product_point } = calc;
+        
+            if (!selectedCustomer?.id) return 'Pilih pelanggan terlebih dahulu';
+            if (productOrderListMap.size === 0) return 'Belum ada item pada transaksi';
+            // if (inputPoint <= 0 && product_point.items.length === 0) {
+            //     return 'Masukkan jumlah poin atau pilih produk reward';
+            // }
+        
+            // Diskon poin
+            if (inputPoint > 0) {
+                if (!card.total_point) return 'Pilih jenis diskon poin terlebih dahulu';
+                if (inputPoint < card.total_point) {
+                    return `Minimal poin untuk diskon ini adalah ${card.total_point}`;
+                }
+            
+                const baseTotal = getCalculateTotal({ withRedeemPointDiscount: false }).total;
+                let discountAmount = discount_point.discount_type === 'percentage'
+                    ? baseTotal * (discount_point.discount_value / 100)
+                    : discount_point.discount_value;
+            
+                if (discount_point.maximum_discount_amount > 0) {
+                    discountAmount = Math.min(discountAmount, discount_point.maximum_discount_amount);
+                }
+                if (discountAmount > baseTotal) return 'Diskon poin melebihi total transaksi';
+            }
+        
+            // Produk reward: tidak boleh duplikat dengan yang sudah ada di keranjang
+            for (const data of product_point.items) {
+                for (const item of productOrderListMap.values()) {
+                    if (item?.reward_point_id == data.id) {
+                        return `Produk reward "${data.product.name}" sudah ada di transaksi`;
+                    }
+                }
+            }
+        
+            // Poin yang sudah terpakai oleh item reward di keranjang
+            let usedInCart = 0;
+            for (const item of productOrderListMap.values()) {
+                if (item?.total_point) usedInCart += Number(item.total_point);
+            }
+        
+            const totalNeeded = calc.total_point + usedInCart;
+            if (totalNeeded > balance) {
+                return `Poin tidak cukup. Dibutuhkan ${totalNeeded.toLocaleString('en')}, saldo ${balance.toLocaleString('en')}`;
+            }
+        
+            return null;
+        };
 
         // const validateTotalPointExchange = () => {
         //     if (applyPointIsValid()) {
@@ -3637,6 +3827,23 @@
         //         $('#submit-redeem-toggle').prop('disabled', true)
         //     }
         // }
+
+        const setRedeemPointAlert = () => {
+            const calculateTotal = getCalculateTotal();
+
+            console.log(calculateTotal);
+            
+
+            if (calculateTotal?.totalPointUsed > 0) {
+                $('#point-used-alert').removeClass('d-none');
+                $('#point-used-alert').html(`
+                    <p class="mb-0">Mendapatkan total diskon sebesar ${(calculateTotal?.totalDiscountRewardPoint?.discount + calculateTotal?.totalDiscountRewardPoint?.product).toLocaleString('en')} dari penggunaan ${calculateTotal?.totalPointUsed} poin</p>
+                `);
+            } else  {
+                $('#point-used-alert').addClass('d-none');
+                $('#point-used-alert').html('');
+            }
+        }
 
         const getMatchedMultiPrice = (id) => {
             const productOrderList = productOrderListMap.get(id);
@@ -3659,7 +3866,7 @@
                     productOrderList.unit_id == d.unit_id
                 );
 
-                const matchedPrice = candidates.sort((a, b) => {
+                const matchedPrice = candidates?.sort((a, b) => {
                     const score = (d) => {
                         let s = 0;
 
@@ -4702,8 +4909,6 @@
                 data.forEach((item, idx) => {
 
                     const calculateItem = getCalculateItemformula(item);
-
-                    console.log(item);
                     
                     html += '<div class="w-100 py-3 rounded-0">'
                     html += '    <div class="d-flex justify-content-between mb-1">'
@@ -4793,61 +4998,93 @@
             };
         }
 
-        const getCalculateRewardPoint = () => {
-            let discountRewardPoint = [...rewardPointsAppliedMap.values()]?.find((item) => item?.benefit_type === 'discount' && item?.is_applied === true);
-            let items = [...productOrderListMap.values()];
+        // const getCalculateRewardPoint = () => {
+        //     let discountRewardPoint = [...rewardPointsAppliedMap.values()]?.find((item) => item?.benefit_type === 'discount' && item?.is_applied === true);
+        //     let items = [...productOrderListMap.values()];
 
-            const calculateItem = getCalculateItemsFormula(items);
-            const calculateRewardItem = getCalculateItemsFormula(items?.filter((item) => item?.is_reward_item == true));
-            let totalPointExchange = 0;
+        //     const calculateItem = getCalculateItemsFormula(items);
+        //     const calculateRewardItem = getCalculateItemsFormula(items?.filter((item) => item?.is_reward_item == true));
+        //     let totalPointExchange = 0;
 
-            [...rewardPointsAppliedMap.values()]?.forEach((item, idx) => {
-                let totalPoint = item.total_point;
-                if (item?.is_applied) {
-                    if (item?.benefit_type == 'discount') {
-                        totalPoint = item?.input_point ? parseFloat(item?.input_point) : parseFloat(item?.total_point)
-                    }
+        //     [...rewardPointsAppliedMap.values()]?.forEach((item, idx) => {
+        //         let totalPoint = item.total_point;
+        //         if (item?.is_applied) {
+        //             if (item?.benefit_type == 'discount') {
+        //                 totalPoint = item?.input_point ? parseFloat(item?.input_point) : parseFloat(item?.total_point)
+        //             }
 
-                    totalPointExchange += parseFloat(totalPoint);
-                }
-            });
+        //             totalPointExchange += parseFloat(totalPoint);
+        //         }
+        //     });
             
-            let totalRewardPointDiscount = 0;
+        //     let totalRewardPointDiscount = 0;
 
-            if (discountRewardPoint?.discount_type == 'percentage') {
-                totalRewardPointDiscount = calculateItem?.total * (discountRewardPoint?.discount_percentage / 100);
+        //     if (discountRewardPoint?.discount_type == 'percentage') {
+        //         totalRewardPointDiscount = calculateItem?.total * (discountRewardPoint?.discount_percentage / 100);
                 
-            } else if (discountRewardPoint?.discount_type == 'amount') {
-                totalRewardPointDiscount = data?.discount_amount;
-            }
+        //     } else if (discountRewardPoint?.discount_type == 'amount') {
+        //         totalRewardPointDiscount = data?.discount_amount;
+        //     }
             
-            if (totalRewardPointDiscount > discountRewardPoint?.maximum_discount_amount) {
-                totalRewardPointDiscount = discountRewardPoint?.maximum_discount_amount;
-            }
+        //     if (totalRewardPointDiscount > discountRewardPoint?.maximum_discount_amount) {
+        //         totalRewardPointDiscount = discountRewardPoint?.maximum_discount_amount;
+        //     }
 
-            const totalDiscount = calculateRewardItem?.totalDiscount + totalRewardPointDiscount;
+        //     const totalDiscount = calculateRewardItem?.totalDiscount + totalRewardPointDiscount;
 
-            return {
-                totalPointExchange,
-                totalDiscountPointExchange: totalRewardPointDiscount,
-                totalDiscountItem: calculateRewardItem?.totalDiscount,
-                totalDiscount
-            }
-        }
+        //     return {
+        //         totalPointExchange,
+        //         totalDiscountPointExchange: totalRewardPointDiscount,
+        //         totalDiscountItem: calculateRewardItem?.totalDiscount,
+        //         totalDiscount
+        //     }
+        // }
+        const getCalculateTotal = (params) => {
 
-        const getCalculateTotal = (params = {}) => {
+            const {
+                withRedeemPointDiscount = true
+            } = params || {};
 
             let items = [...productOrderListMap.values()];
+            let redeemItems = items?.filter((item) => !!item.reward_point_id);
 
             const calculateItemFormula = getCalculateItemsFormula(items);
 
-            const calculateRewardPoint = getCalculateRewardPoint()
+            calculateItemFormula.grandTotal = calculateItemFormula.total
 
-            calculateItemFormula.rewardPoint = totalDiscountPoint;
-            // let rewardPointDiscount = 0;
+            calculateItemFormula.grandTotalDiscount = calculateItemFormula.totalDiscount;
+            let totalDiscountRewardPoint = 0;
 
-            calculateItemFormula.grandTotal = calculateItemFormula.total - totalDiscountPoint;
-            calculateItemFormula.grandTotalDiscount = calculateItemFormula.totalDiscount + totalDiscountPoint;
+            if (withRedeemPointDiscount && discountRewardPointsApplied?.total_point > 0) {
+                if (discountRewardPointsApplied.discount_type == 'percentage') {
+                    totalDiscountRewardPoint = calculateItemFormula.total * (discountRewardPointsApplied.discount_value / 100)
+                } else  {
+                    totalDiscountRewardPoint = discountRewardPointsApplied.discount_value;
+                }
+
+                if (discountRewardPointsApplied.maximum_discount_amount > 0 && calculateItemFormula.totalDiscount + totalDiscountRewardPoint >= discountRewardPointsApplied.maximum_discount_amount) {
+                    totalDiscountRewardPoint = discountRewardPointsApplied.maximum_discount_amount
+                }
+            }
+
+            calculateItemFormula.grandTotal -= totalDiscountRewardPoint;
+            calculateItemFormula.grandTotalDiscount += totalDiscountRewardPoint;
+
+            calculateItemFormula.totalPointUsed = parseFloat(discountRewardPointsApplied.total_point);
+            calculateItemFormula.totalDiscountPointUsed = parseFloat(discountRewardPointsApplied.total_point);
+            calculateItemFormula.totalProductPointUsed = 0;
+
+            items.forEach((item, idx) => {
+                if (item?.total_point) {
+                    calculateItemFormula.totalPointUsed += parseFloat(item.total_point);
+                    calculateItemFormula.totalProductPointUsed += parseFloat(item.total_point);
+                }
+            })
+
+            calculateItemFormula.totalDiscountRewardPoint = {
+                discount: parseFloat(totalDiscountRewardPoint ?? 0),
+                product: parseFloat(getCalculateItemsFormula(redeemItems)?.totalDiscount ?? 0)
+            };
 
             let totalPayment = 0;
 
@@ -4883,6 +5120,7 @@
             $('#total-discount-payment-info').html(calculateTotal?.grandTotalDiscount?.toLocaleString('en'))
             $('#change-payment-info').html(calculateTotal?.change?.toLocaleString('en'))
             $('#total-payment-info').html(calculateTotal?.grandTotal?.toLocaleString('en'));
+            $('#used-point-label').html('-'+calculateTotal?.totalPointUsed?.toLocaleString('en'));
             
             $('#total-discount-reward-point-payment-info').html(calculateTotal?.rewardPoint?.totalDiscount?.toLocaleString('en'));
             
@@ -4911,6 +5149,8 @@
             } else {
                 $('#submit-payment-toggle').prop('disabled', true);
             }
+
+            setRedeemPointAlert()
         }
 
         $(document).on('click', '#payment-step-toggle', function () {
@@ -5002,14 +5242,20 @@
             } else {
                 formData.set('total', calculateTotal?.grandTotal);
             }
+            
+
             formData.set('subtotal', calculateTotal?.subtotal);
-            formData.set('tax_amount', calculateTotal?.totalTax);
-            formData.set('discount_amount', calculateTotal?.grandTotalDiscount);
+            // formData.set('tax_amount', calculateTotal?.totalTax);
+            formData.set('discount_amount', calculateTotal?.totalDiscountRewardPoint?.discount);
+            formData.set('discount_type', 'amount');
             formData.set('total_payment', calculateTotal?.totalPayment);
             formData.set('total_change', calculateTotal?.change);
-            formData.set('discount_type', 'amount');
             formData.set('customer_id', selectedCustomer?.id);
             formData.set('ref_number', $('#input-number').val());
+            formData.set('point_applied', calculateTotal?.totalDiscountPointUsed);
+            formData.set('reward_point_id', discountRewardPointsApplied?.id ?? '');
+            formData.set('point_discount_value', calculateTotal?.totalDiscountRewardPoint?.discount ?? '');
+
             const id = $('#input-id').val();
             
             if (id) {
@@ -5040,6 +5286,7 @@
                     base_unit_price: item?.base_unit_price ? item?.base_unit_price : (matchedMultiPrice ? parseFloat(matchedMultiPrice.unit_price) : parseFloat(item?.detail?.sale_price)),
                     sales_invoice_detail_id: item?.sales_invoice_detail_id ? item?.sales_invoice_detail_id : '',
                     product_catalog_id: item?.detail?.product_catalog_id ? item?.detail.product_catalog_id : '',
+                    reward_point_id: item?.reward_point_id ? item?.reward_point_id : null,
                 })
             }
 
@@ -5060,6 +5307,7 @@
                 formData.set('sales_invoice_details['+idx+'][base_qty]', item?.base_qty ? item?.base_qty : '');
                 formData.set('sales_invoice_details['+idx+'][is_product_unit_convert]', item?.is_product_unit_convert ? item?.is_product_unit_convert : 0);
                 formData.set('sales_invoice_details['+idx+'][product_catalog_id]', item?.product_catalog_id ? item?.product_catalog_id : 0);
+                formData.set('sales_invoice_details['+idx+'][reward_point_id]', item?.reward_point_id ? item?.reward_point_id : '');
                 
                 if (item?.discount_value) {
                     formData.set('sales_invoice_details['+idx+'][discount_amount]', item?.discount_value);
@@ -5093,11 +5341,11 @@
 
             let rewardPointIds = [];
 
-            [...rewardPointsAppliedMap.values()].forEach((item, idx) => {
-                formData.set('reward_point_applied_ids['+idx+']', item?.id);
-            });
+            // [...rewardPointsAppliedMap.values()].forEach((item, idx) => {
+            //     formData.set('reward_point_applied_ids['+idx+']', item?.id);
+            // });
 
-            formData.set('total_point_applied', totalPointApplied);
+            // formData.set('total_point_applied', totalPointApplied);
             
             $.ajax({
                 type: 'post',
@@ -5134,7 +5382,7 @@
                         cancelButtonText: '{{ __('language.cancel') }}',
                         reverseButtons: true
                     }).then(async (result) => {
-                        if (result.isConfirmed) {
+                        if (result.isConfirmed && IS_CAN_PRINT_TRANSACTION) {
                             printReceipt(res?.data?.ref_number);
                         }
                         clear({
@@ -5143,6 +5391,7 @@
                         historiesModalHasBeenOpen = false
                         generateRefNumber();
                         resetHistoriesState();
+                        setDiscountRewardPointsApplied();
                         $('#input-search-product').focus();
 
                         if ('{{ config('services.is_onpremise') }}') {
@@ -5269,6 +5518,11 @@
 
             if ('{{ !config('user_companies.is_supervisor') && !config('user_companies.details')->hasRole('SuperAdmin') }}') {
                 req.created_by = '{{ config('user_companies.id') }}';
+            }
+
+            if ('{{ !config('user_companies.details')->hasRole('SuperAdmin') }}') {
+                req.branch_id = '{{ config('local_user_settings.branch_id_selected') }}'
+                req.warehouse_id = '{{ config('local_user_settings.warehouse_id_selected') }}'
             }
 
             if (activeTab === 'pending') {
@@ -5454,9 +5708,6 @@
 
                 $this.prop('checked', false);
 
-                console.log('hello world');
-                
-
                 return;
             } else {
                 if (isChecked) {
@@ -5547,7 +5798,7 @@
             e.preventDefault()
             const $this = $(this);
             const dataRefNumber = $this.attr('data-ref_number');
-            if (IS_CAN_REPRINT_TRANSACTION) {
+            if (IS_CAN_PRINT_TRANSACTION) {
                 printReceipt(dataRefNumber)
             } else {
                 $('#histories-modal').modal('hide');
@@ -5558,7 +5809,7 @@
         });
 
         const printReceipt = (refNumber) => {
-            if ('{{ config('services.is_onpremise') }}') {
+            if ('{{ config('services.is_onpremise') && !localSettings('printer.is_page_print') }}') {
                 $.ajax({
                     type: 'post',
                     url: BASE_URL+'/api/v1/pos/print-receipts/'+refNumber,
@@ -5589,7 +5840,8 @@
         const callbackTransaction = (dataId, props = {}) => {
             let req = {
                 with_product_detail: true,
-                with_customer_detail: true
+                with_customer_detail: true,
+                with_reward_point: true
             }
 
             const reqParams = $.param(req);
@@ -5613,6 +5865,18 @@
                         getSelectedCustomerInfo();
                         generateRefNumber(res.ref_number);
 
+                        if (res?.reward_point) {
+                            const rewardPoint = res.reward_point
+
+                            setDiscountRewardPointsApplied({
+                                id: rewardPoint?.id,
+                                discount_type: rewardPoint?.discount_type,
+                                maximum_discount_amount: rewardPoint?.maximum_discount_amount,
+                                total_point: res?.point_applied,
+                                discount_value: res?.point_discount_value
+                            });
+                        }
+
                         for (const [key, item] of productOrderListMap) {
                             removeProductFromOrderList(key)
                         }
@@ -5635,12 +5899,16 @@
                                         discount_value: parseFloat(item.discount_amount) > 0 ? parseFloat(item?.discount_amount) : 0,
                                         inputDiscount: false,
                                         is_other_item: 1,
-                                        unit_convertion: item.unit_detail
+                                        unit_convertion: item.unit_detail,
+                                        reward_point_id: item.reward_point?.id ?? null,
+                                        total_point: item.reward_point?.total_point ?? 0
                                     });
 
                                 }
                             });
                         }
+
+                        setTotalInfo();
 
                         $('#histories-modal').modal('hide');
                     },
@@ -6422,53 +6690,110 @@
             allowNegative: false
         });
 
-        $(document).on('input', '#input-point', function () {
-            
-            clearTimeout(typingTimer);
+        // const showRedeem
+        let currentPointPage = 1;
 
-            $('#redeem-total-discount-placeholder').html('Loading...');
-            
-            typingTimer = setTimeout(() => {
-                const $this = $(this);
-                const val = $this.numericInput('getRaw');
-    
-                const calculateTotal = getCalculateTotal();
-                // $('#submit-redeem-toggle').prop('disabled', true)
-    
-                let req = {
+        function loadPointExchange(page = 1) {
+            const val = $('#input-point').numericInput('getRaw');
+            const calculateTotal = getCalculateTotal();
+        
+            currentPointPage = page;
+        
+            $.ajax({
+                url: BASE_URL + '/api/v1/pos/discount_point_exchange',
+                type: "GET",
+                dataType: "json",
+                data: $.param({
                     point: val,
                     total_payment: calculateTotal.total,
+                    page: page
+                }),
+                headers: {
+                    'Authorization': TOKEN,
+                    'company-id': COMPANY_ID
+                },
+                beforeSend: function () {
+                    $('#reward-point-discount').html(`<div class="col-12"><div class="spinner-border spinner-border-sm" role="status"></div></div>`);
+                },
+                success: function (res) {
+                    const data = res.data;
+                    let html = '';
+                
+                    data.forEach((item) => {
+                        html += `
+                            <div class="col-3">
+                                <div class="card border discount-reward-point-card" data-id="${item.id}" data-total_point="${item.total_point}" data-discount_type="${item.discount_type}" data-discount_percentage="${item.discount_percentage}" data-discount_amount="${item.discount_amount}" data-maximum_discount_amount="${item.maximum_discount_amount}" data-is_multiple="${item.is_multiple_apply}">
+                                    <div class="card-body p-2">
+                                        <h2 class="mb-0 text-center">${item.total_point}</h2>
+                                        <p class="mb-0 text-center" style="font-size: 11px">Point</p>
+                                        <p class="mb-0 text-center" style="font-size: 9px">${item.discount_type == 'percentage' ? item.discount_percentage + '%' : parseFloat(item.discount_amount)?.toLocaleString('en')}</p>
+                                        <p class="mb-0 text-center" style="font-size: 9px">>| ${parseFloat(item.maximum_discount_amount)?.toLocaleString('en')}</p>
+                                    </div>
+                                </div>
+                            </div>`;
+                    });
+                
+                    $('#reward-point-discount').html(html);
+                    renderPointPagination(res.nav, page);
+                },
+                error: function () {
+                    $('#reward-point-pagination').html('');
                 }
-    
-                const params = $.param(req);
+            });
+        }
+        
+        function renderPointPagination(nav, page) {
+            const $el = $('#reward-point-pagination');
+        
+            if (!nav || nav.totalPage <= 1) {
+                $el.html('');
+                return;
+            }
+        
+            $el.html(`
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item ${page <= 1 ? 'disabled' : ''}">
+                        <a class="page-link point-page-link" href="#" data-page="${page - 1}">&laquo;</a>
+                    </li>
+                    <li class="page-item disabled">
+                        <span class="page-link">${page} / ${nav.totalPage}</span>
+                    </li>
+                    <li class="page-item ${page >= nav.totalPage ? 'disabled' : ''}">
+                        <a class="page-link point-page-link" href="#" data-page="${page + 1}">&raquo;</a>
+                    </li>
+                </ul>
+            `);
+        }
+        
+        $(document).on('click', '.point-page-link', function (e) {
+            e.preventDefault();
+            if ($(this).parent().hasClass('disabled')) return;
+            loadPointExchange(parseInt($(this).data('page')));
+        });
+        
+        $(document).on('input', '#input-point', function () {
+            const val = $(this).numericInput('getRaw');
+            const totalPoint = getTotalPoint();
+        
+            if (!val || val == 0 || totalPoint > selectedCustomer?.point_balance) {
+                $('#reward-point-discount').html('');
+                $('#reward-point-pagination').html('');
+                return;
+            }
+        
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => loadPointExchange(1), 500); // input berubah → balik ke page 1
+        });
 
-                $.ajax({
-                    url: BASE_URL + '/api/v1/pos/discount_point_exchange',
-                    type: "GET",
-                    dataType: "json",
-                    data: params,
-                    headers: {
-                        'Authorization': TOKEN,
-                        'company-id': COMPANY_ID
-                    },
-                    beforeSend: function () {
-                        $('#bonus-point-label').html(0)
-                    },
-                    success: function (res) {
-                        $('#redeem-total-discount-placeholder').html('Rp '+parseFloat(res?.total_discount).toLocaleString('en'));
-                        $('#input-discount-point').val(res?.total_discount);
-                    },
-                    error: function () {
-                    },
-                    complete: function () {
-                        // validateTotalPointExchange();
-                    }
-                });
+        $(document).on('click', '.discount-reward-point-card', function () {
+            
+            $('.discount-reward-point-card').removeClass('selected');
+            $(this).addClass('selected');
 
-            }, 500);
         });
 
         const starting = () => {
+            setDiscountRewardPointsApplied();
             if (IS_FIRST) {
                 Swal.fire({
                     title: 'Mohon Tunggu',
@@ -6523,7 +6848,8 @@
                             });
                         }, 1000)
                     }
-                })
+                });
+
             } else {
                 generateRefNumber();
                 loadProducts({
@@ -6557,9 +6883,22 @@
                 new bootstrap.Tooltip(this);
             });
 
+            let req = {}
+
+            if ('{{ !config('user_companies.is_supervisor') && !config('user_companies.details')->hasRole('SuperAdmin') }}') {
+                req.created_by = '{{ config('user_companies.id') }}';
+            }
+
+            if ('{{ !config('user_companies.details')->hasRole('SuperAdmin') }}') {
+                req.branch_id = '{{ config('local_user_settings.branch_id_selected') }}'
+                req.warehouse_id = '{{ config('local_user_settings.warehouse_id_selected') }}'
+            }
+
+            const reqParams = $.param(req);
+
             setInterval(function () {
                 $.ajax({
-                    url: BASE_URL + '/api/v1/sales_invoices_pending_status_total',
+                    url: BASE_URL + '/api/v1/sales_invoices_pending_status_total?'+reqParams,
                     type: "GET",
                     dataType: "json",
                     headers: {

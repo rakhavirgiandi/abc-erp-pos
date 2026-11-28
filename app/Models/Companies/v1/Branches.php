@@ -2,6 +2,7 @@
 
 namespace App\Models\Companies\v1;
 
+use App\Helpers\NetworkHelper;
 use DB;
 use Illuminate\Support\Str;
 use App\Helpers\ModelHelper;
@@ -48,6 +49,8 @@ class Branches extends Model
 		'name',
 		'branch_head_id',
 		'is_active',
+		'phone',
+		'address',
 		'created_at',
 		'updated_at',
 		'deleted_at',
@@ -68,7 +71,7 @@ class Branches extends Model
      * @var array
      */
     protected $casts = [
-        'code' => 'string', 'name' => 'string', 'branch_head_id' => 'int', 'is_active' => 'int', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime'
+        'code' => 'string', 'name' => 'string', 'branch_head_id' => 'int', 'is_active' => 'int', 'created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime', 'phone' => 'string', 'address' => 'string'
     ];
 
     /**
@@ -104,6 +107,8 @@ class Branches extends Model
                 'id' => ['column' => $model->table.'.id', 'alias' => 'id', 'type' => 'int'],
 				'code' => ['column' => $model->table.'.code', 'alias' => 'code', 'type' => 'string'],
 				'name' => ['column' => $model->table.'.name', 'alias' => 'name', 'type' => 'string'],
+				'address' => ['column' => $model->table.'.address', 'alias' => 'address', 'type' => 'string'],
+				'phone' => ['column' => $model->table.'.phone', 'alias' => 'phone', 'type' => 'string'],
 				'branch_head_id' => ['column' => $model->table.'.branch_head_id', 'alias' => 'branch_head_id', 'type' => 'int'],
 				'is_active' => ['column' => $model->table.'.is_active', 'alias' => 'is_active', 'type' => 'int'],
 				'created_at' => ['column' => $model->table.'.created_at', 'alias' => 'created_at', 'type' => 'date'],
@@ -194,6 +199,14 @@ class Branches extends Model
 
         if ($params) {
             ModelHelper::dynamicFilterAnd($params, $request, $db, __CLASS__);
+        }
+
+        if (isset($params['ids']) && $params['ids']) {
+            if (is_string($params['ids'])) {
+                $params['ids'] = explode(',',  $params['ids']);
+            }
+            
+            $db->whereIn('id', $params['ids']);
         }
 
         if ($or) {
@@ -305,5 +318,84 @@ class Branches extends Model
             'message' => 'Succesfully Approved Data',
             'data' => null
         ]);
+    }
+
+    public static function sync()
+    {
+        if (!NetworkHelper::isConnected()) {
+            return [
+                'status'  => 'offline',
+                'message' => 'Tidak ada koneksi, menggunakan data lokal',
+            ];
+        }
+
+        $page = 1;
+        $perPage = 500;
+
+        $model = new Branches();
+        $fillable = array_flip($model->getFillable());
+        $conn = DB::connection('pgsql_companies');
+
+        do {
+            $url = config('services.admin_credentials.server_url')
+                . "/api/v1/branches?page={$page}&per_page={$perPage}&is_simple=true&order[id]=asc";
+            $result = NetworkHelper::curlWithToken($url);
+
+            $rows = $result['data'] ?? [];
+            if (empty($rows)) break;
+
+            $conn->beginTransaction();
+
+            try {
+                $ids = collect($rows)->pluck('id')->filter()->toArray();
+                $exist_branch = Branches::withTrashed()->whereIn('id', $ids)->get()->keyBy('id');
+
+                $insert_branch = [];
+
+                foreach ($rows as $row) {
+                    if (!isset($row['id'])) continue;
+
+                    $id = $row['id'];
+                    $branch = $exist_branch[$id] ?? null;
+
+                    $row = array_intersect_key($row, $fillable);
+
+                    if ($branch) {
+                        unset($row['id']);
+                        $branch->update($row);
+
+                        if (!empty($row['deleted_at'])) {
+                            if (!$branch->trashed()) $branch->delete();
+                        } elseif ($branch->trashed()) {
+                            $branch->restore();
+                        }
+                    } else {
+                        $row['id'] = $id;
+                        $insert_branch[] = $row;
+                    }
+                }
+
+                if (!empty($insert_branch)) {
+                    Branches::insert($insert_branch);
+                }
+
+                $conn->statement("SELECT SETVAL('branches_id_seq', COALESCE((SELECT MAX(id) + 1 FROM branches), 1))");
+                $conn->commit();
+            } catch (\Exception $e) {
+                $conn->rollBack();
+                return [
+                    'status'  => 'error',
+                    'message' => 'Gagal sync branch',
+                    'error'   => $e->getMessage(),
+                ];
+            }
+
+            $page++;
+        } while ($page <= ($result['nav']['totalPage'] ?? 1));
+
+        return [
+            'status'  => 'success',
+            'message' => 'Sync branch berhasil',
+        ];
     }
 }

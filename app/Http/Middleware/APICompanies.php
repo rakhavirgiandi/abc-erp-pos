@@ -108,7 +108,7 @@ class APICompanies {
             }
 
             $user = Users::select('users.*', 'roles.name as role_name')->where('email', $user_central->email)->join('roles', 'roles.id', '=', 'users.role_id')->first();
-
+            
             if (!$user) {
                 return response()->json([
                     'status' => 'error',
@@ -134,25 +134,25 @@ class APICompanies {
 
                 if ($row['key'] == 'access_token') {
                     config(['general_settings.sync_token' => $row['value']]);
-                } else if ($row['type'] == 'App\Models\Branches') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Branches') {
                     config(['general_settings.branch_name' => 'N/A']);
                     $branch = Branches::select('id', 'name')->where('id', $row['value'])->first();
                     if ($branch) {
                         config(['general_settings.branch_name' => $branch['name']]);
                     }
-                } else if ($row['type'] == 'App\Models\Warehouses') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Warehouses') {
                     config(['general_settings.warehouse_name' => 'N/A']);
                     $warehouse = Warehouses::select('id', 'name')->where('id', $row['value'])->first();
                     if ($warehouse) {
                         config(['general_settings.warehouse_name' => $warehouse['name']]);
                     }
-                } else if ($row['type'] == 'App\Models\Projects') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Projects') {
                     config(['general_settings.project_name' => 'N/A']);
                     $project = Projects::select('id', 'name')->where('id', $row['value'])->first();
                     if ($project) {
                         config(['general_settings.project_name' => $project['name']]);
                     }
-                } else if ($row['type'] == 'App\Models\Currencies') {
+                } else if ($row['type'] == 'App\Models\Companies\v1\Currencies') {
                     config(['general_settings.currency_name' => 'N/A']);
                     $currency = Currencies::select('id', 'name')->where('id', $row['value'])->first();
                     if ($currency) {
@@ -182,6 +182,19 @@ class APICompanies {
                     config(['user_companies.'.$userKey => $userVal]);
                 }
                 config(['user_companies.details' => $user]);
+
+                if ($userKey == 'branch_ids' && $userVal && is_string($userVal)) {
+                    config(['user_companies.branch_ids' => json_decode($userVal, true)]);
+                }
+
+                if ($userKey == 'project_ids' && $userVal && is_string($userVal)) {
+                    config(['user_companies.project_ids' => json_decode($userVal, true)]);
+                }
+
+                if ($userKey == 'warehouse_ids' && $userVal && is_string($userVal)) {
+                    config(['user_companies.warehouse_ids' => json_decode($userVal, true)]);
+                }
+
             } else {
                 return response()->json([
                     'status' => 'error',

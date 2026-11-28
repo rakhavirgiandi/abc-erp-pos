@@ -173,6 +173,7 @@ class Products extends Model
 				'product_category_id' => ['column' => $model->table.'.product_category_id', 'alias' => 'product_category_id', 'type' => 'int'],
                 'category_name' => ['column' => 'a.name', 'alias' => 'category_name', 'type' => 'string'],
                 'category_code' => ['column' => 'a.code', 'alias' => 'category_code', 'type' => 'string'],
+                'is_control_stock' => ['column' => 'a.is_control_stock', 'alias' => 'is_control_stock', 'type' => 'int'],
 				'product_type_id' => ['column' => $model->table.'.product_type_id', 'alias' => 'product_type_id', 'type' => 'int'],
 				'unit_id' => ['column' => $model->table.'.unit_id', 'alias' => 'unit_id', 'type' => 'int'],
 				'unit_name' => ['column' => 'units.name', 'alias' => 'unit_name', 'type' => 'string'],
@@ -456,6 +457,19 @@ class Products extends Model
         if ($or) {
             ModelHelper::dynamicFilterOr($or, $request, $db, __CLASS__);
         }
+
+        if (isset($params['search']) && $params['search']) {
+            foreach (array_values($schema['field']) as $key => $val) {
+                if ($key < 1) {
+                    $db->whereRaw('('.$val['column'].'::varchar(255) ILIKE \'%'.$params['search'].'%\'');
+                } else if (count(array_values($schema['field'])) == ($key + 1)) {
+                    $db->orWhereRaw($val['column'].'::varchar(255) ILIKE \'%'.$params['search'].'%\')');
+                } else {
+                    $db->orWhereRaw($val['column'].'::varchar(255) ILIKE \'%'.$params['search'].'%\'');
+                }
+            }
+        }
+
 
         $results = ModelHelper::generatePagingResults($schema, $paramsPage, $params, $request, $db, $append);
 
