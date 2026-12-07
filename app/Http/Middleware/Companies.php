@@ -127,7 +127,7 @@ class Companies
                     'database.connections.pgsql_companies.host' => $company['db_host'],
                     'database.connections.pgsql_companies.port' => $company['db_port'],
                     'database.connections.pgsql_companies.username' => $company['db_username'],
-                    'database.connections.pgsql_companies.password' => $company['password'],
+                    'database.connections.pgsql_companies.password' => $company['db_password'],
                 ]);
             }
 

@@ -3831,9 +3831,6 @@
         const setRedeemPointAlert = () => {
             const calculateTotal = getCalculateTotal();
 
-            console.log(calculateTotal);
-            
-
             if (calculateTotal?.totalPointUsed > 0) {
                 $('#point-used-alert').removeClass('d-none');
                 $('#point-used-alert').html(`
@@ -3896,34 +3893,29 @@
                 if (productOrderList) {
     
                     const matchedPrice = getMatchedMultiPrice(id);
+
+                    let unitConvertion = productOrderList?.detail?.unit_conversions?.find((item) => item?.to_unit_id == productOrderList?.unit_convertion?.id && item?.from_unit_id == productOrderList?.detail?.unit_id);
+                    let convertionValue = 1;
                     
-                    if (matchedPrice?.unit_price) {
-                        putProductToOrderList(id, {
-                            price: parseFloat(matchedPrice.unit_price),
-                        })
+                    let isProductUnitConvert = 0;
+                    if (unitConvertion) {
+                        convertionValue = parseFloat(unitConvertion.from_value) > 0 ? parseFloat(unitConvertion.from_value) : 1;
+                        isProductUnitConvert = 1;
                     } else {
-                        let unitConvertion = productOrderList?.detail?.unit_conversions?.find((item) => item?.to_unit_id == productOrderList?.unit_convertion?.id && item?.from_unit_id == productOrderList?.detail?.unit_id);
-                        let convertionValue = 1;
-                        
-                        let isProductUnitConvert = 0;
+                        unitConvertion = productOrderList?.unit_convertion?.conversions?.find((item) => item?.to_unit_id == productOrderList?.detail?.unit_id);
                         if (unitConvertion) {
-                            convertionValue = parseFloat(unitConvertion.from_value) > 0 ? parseFloat(unitConvertion.from_value) : 1;
-                            isProductUnitConvert = 1;
-                        } else {
-                            unitConvertion = productOrderList?.unit_convertion?.conversions?.find((item) => item?.to_unit_id == productOrderList?.detail?.unit_id);
-                            if (unitConvertion) {
-                                convertionValue = parseFloat(unitConvertion.to_value) > 0 ? parseFloat(unitConvertion.to_value) : 1;
-                            }
+                            convertionValue = parseFloat(unitConvertion.to_value) > 0 ? parseFloat(unitConvertion.to_value) : 1;
                         }
-
-                        let params = {}
-                        
-                        params.convertion_value = convertionValue;
-                        params.price = productOrderList?.detail.sale_price * convertionValue;
-                        params.is_product_unit_convert = isProductUnitConvert;
-
-                        putProductToOrderList(id, params)
                     }
+                    let params = {}
+
+                    params.convertion_value = parseFloat(convertionValue);
+                    params.base_qty = parseFloat(productOrderList?.qty) * parseFloat(convertionValue);
+                    params.base_unit_price = productOrderList.price
+                    params.price = matchedPrice?.unit_price ? parseFloat(matchedPrice.unit_price) : (productOrderList?.detail.sale_price ?? 0) * convertionValue;
+                    params.is_product_unit_convert = isProductUnitConvert;
+
+                    putProductToOrderList(id, params)
                 }
             } else {
                 if (selectedCustomer && productOrderListMap?.size > 0) {
@@ -3931,33 +3923,29 @@
                         const getOrderItem = productOrderListMap.get(key);
                         if (getOrderItem) {
                             const matchedPrice = getMatchedMultiPrice(key);
-                            
-                            if (matchedPrice?.unit_price) {
-                                putProductToOrderList(key, {
-                                    price: parseFloat(matchedPrice.unit_price),
-                                    select_item: false,
-                                })
+
+                            let unitConvertion = getOrderItem?.detail?.unit_conversions?.find((item) => item?.to_unit_id === getOrderItem?.unit_convertion?.id && item?.from_unit_id === getOrderItem?.detail?.unit_id);
+                            let convertionValue = 1;
+                            let isProductUnitConvert = 0;
+
+                            if (unitConvertion) {
+                                convertionValue = unitConvertion.from_value > 0 ? unitConvertion.from_value : 1;
+                                isProductUnitConvert = 1;
                             } else {
-                                let unitConvertion = getOrderItem?.detail?.unit_conversions?.find((item) => item?.to_unit_id === getOrderItem?.unit_convertion?.id && item?.from_unit_id === getOrderItem?.detail?.unit_id);
-                                let convertionValue = 1;
-                                let isProductUnitConvert = 0;
+                                unitConvertion = getOrderItem?.unit_convertion?.conversions?.find((item) => item?.to_unit_id === getOrderItem?.detail?.unit_id);
                                 if (unitConvertion) {
-                                    convertionValue = unitConvertion.from_value > 0 ? unitConvertion.from_value : 1;
-                                    isProductUnitConvert = 1;
-                                } else {
-                                    unitConvertion = getOrderItem?.unit_convertion?.conversions?.find((item) => item?.to_unit_id === getOrderItem?.detail?.unit_id);
-                                    if (unitConvertion) {
-                                        convertionValue = unitConvertion.to_value > 0 ? unitConvertion.to_value : 1;
-                                    }
+                                    convertionValue = unitConvertion.to_value > 0 ? unitConvertion.to_value : 1;
                                 }
-                            
-                                let params = {}                    
-                                params.convertion_value = convertionValue;
-                                params.price = getOrderItem?.detail.sale_price * convertionValue;
-                                params.is_product_unit_convert = isProductUnitConvert;
-                            
-                                putProductToOrderList(key, params)
                             }
+
+                            let params = {}                    
+                            params.convertion_value = parseFloat(convertionValue);
+                            params.base_qty = parseFloat(getOrderItem?.qty) * parseFloat(convertionValue);
+                            params.base_unit_price = getOrderItem.price;
+                            params.price = matchedPrice?.unit_price ? parseFloat(matchedPrice.unit_price) : (getOrderItem?.detail.sale_price ?? 0) * convertionValue;
+                            params.is_product_unit_convert = isProductUnitConvert;
+                        
+                            putProductToOrderList(key, params)
                         }
                     }
                 }
@@ -5283,7 +5271,7 @@
                     is_product_unit_convert: item.is_product_unit_convert,
                     tax_id: item?.tax_id ? item?.tax_id : '',
                     tax_percentage: item?.tax ? item?.tax : 0,
-                    base_unit_price: item?.base_unit_price ? item?.base_unit_price : (matchedMultiPrice ? parseFloat(matchedMultiPrice.unit_price) : parseFloat(item?.detail?.sale_price)),
+                    base_unit_price: item?.base_unit_price ? item?.base_unit_price : item?.price,
                     sales_invoice_detail_id: item?.sales_invoice_detail_id ? item?.sales_invoice_detail_id : '',
                     product_catalog_id: item?.detail?.product_catalog_id ? item?.detail.product_catalog_id : '',
                     reward_point_id: item?.reward_point_id ? item?.reward_point_id : null,
